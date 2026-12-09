@@ -1,0 +1,347 @@
+import { test, mock } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn as realSpawn } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
+import { EventEmitter } from 'node:events';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { buildCollector } from '../../src/node/collector.ts';
+import { SshSource, classifySshError, sshArgs } from '../../src/node/ssh.ts';
+import type { SourceEvents } from '../../src/node/local.ts';
+import type { StatusRecord } from '../../src/core/status.ts';
+
+const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+const remoteDir = path.join(here, '..', '..', 'remote');
+const fakeSsh = path.join(here, '..', 'fake-ssh.mjs');
+const windows = process.platform === 'win32';
+// The collector that runs on every CI OS: the PowerShell one on Windows, the POSIX one elsewhere.
+const kind = windows ? 'windows' : 'posix';
+const params = { windowMinutes: 60, tailBytes: 2_097_152, maxLineBytes: 4_194_304, intervalSec: 1, excludeSlugs: [] };
+const collector = (o: 'posix' | 'windows'): string => buildCollector(o, params, remoteDir);
+
+type Ev =
+  | { t: 'line'; file: string; line: string }
+  | { t: 'reset'; file: string }
+  | { t: 'status'; rec: StatusRecord }
+  | { t: 'gone'; pid: number }
+  | { t: 'clock'; ms: number }
+  | { t: 'state'; kind: string; reason?: string; retryInSec?: number };
+
+function recorder(): { events: SourceEvents; log: Ev[]; waitFor(p: (e: Ev) => boolean, ms?: number): Promise<Ev> } {
+  const log: Ev[] = [];
+  const waiters: Array<() => void> = [];
+  const push = (e: Ev): void => {
+    log.push(e);
+    for (const w of waiters.splice(0)) w();
+  };
+  const events: SourceEvents = {
+    line: (file, line) => push({ t: 'line', file, line }),
+    reset: (file) => push({ t: 'reset', file }),
+    status: (rec) => push({ t: 'status', rec }),
+    statusGone: (pid) => push({ t: 'gone', pid }),
+    clock: (ms) => push({ t: 'clock', ms }),
+    state: (s) => push({ t: 'state', ...s }),
+  };
+  return {
+    events,
+    log,
+    async waitFor(p, ms = 60_000) {
+      const deadline = Date.now() + ms;
+      for (;;) {
+        const hit = log.find(p);
+        if (hit !== undefined) return hit;
+        assert.ok(Date.now() < deadline, `timed out waiting; saw ${JSON.stringify(log.map((e) => e.t))}`);
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, 500);
+          waiters.push(() => {
+            clearTimeout(timer);
+            resolve();
+          });
+        });
+      }
+    },
+  };
+}
+
+/** spawn that starts the fake ssh under node, with HOME for the "remote" machine and a failure mode. */
+function fakeSpawn(home: string, mode: string, seen?: ChildProcess[]): typeof realSpawn {
+  return ((_cmd: string, args: string[], opts: object) => {
+    const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, USERPROFILE: home, FAKE_SSH_MODE: mode };
+    delete env.CLAUDE_CONFIG_DIR;
+    const c = realSpawn(process.execPath, [fakeSsh, ...args], { ...opts, env });
+    seen?.push(c);
+    return c;
+  }) as unknown as typeof realSpawn;
+}
+
+function tmpHome(): string {
+  const h = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lupe-ssh-')), 'home');
+  fs.mkdirSync(h, { recursive: true });
+  return h;
+}
+
+function source(rec: ReturnType<typeof recorder>, spawn: typeof realSpawn, extra: object = {}): SshSource {
+  return new SshSource({
+    target: 'dev-box',
+    sshPath: 'ssh',
+    collector,
+    osHint: kind,
+    events: rec.events,
+    spawn,
+    ...extra,
+  });
+}
+
+test('sshArgs puts -- before the target', () => {
+  assert.deepEqual(sshArgs('me@host', undefined, 'sh -s'), [
+    '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=15', '--', 'me@host', 'sh -s',
+  ]);
+  assert.deepEqual(sshArgs('h', 'C:\\cfg', 'sh -s').slice(0, 2), ['-F', 'C:\\cfg']);
+});
+
+test('sshArgs rejects a target starting with - or with odd characters', () => {
+  assert.throws(() => sshArgs('-oProxyCommand=x', undefined, 'sh -s'), /invalid ssh target/);
+  assert.throws(() => sshArgs('a b', undefined, 'sh -s'), /invalid ssh target/);
+  assert.throws(() => sshArgs('a;b', undefined, 'sh -s'), /invalid ssh target/);
+  assert.doesNotThrow(() => sshArgs('[::1]', undefined, 'sh -s'));
+});
+
+test('classifySshError names the common failures', () => {
+  assert.equal(classifySshError('x\nPermission denied (publickey).', 'h'), 'auth failed');
+  assert.equal(classifySshError('Host key verification failed.', 'box'), 'host key not trusted: run "ssh box" once in a terminal');
+  assert.equal(classifySshError('ssh: connect to host h port 22: Connection timed out', 'h'), 'timed out');
+  assert.equal(classifySshError('ssh: Could not resolve hostname h: nope', 'h'), 'unknown host');
+  assert.equal(classifySshError('first\n\nsomething odd\n\n', 'h'), 'something odd');
+  assert.equal(classifySshError('x'.repeat(300), 'h').length, 120);
+});
+
+test('connects and streams lines through to SourceEvents', { timeout: 120_000 }, async () => {
+  const home = tmpHome();
+  const dir = path.join(home, '.claude', 'projects', 'proj-a');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 's1.jsonl'), '{"a":1}\n{"b":"привет"}\n');
+  fs.mkdirSync(path.join(home, '.claude', 'sessions'), { recursive: true });
+  fs.writeFileSync(
+    path.join(home, '.claude', 'sessions', `${process.pid}.json`),
+    JSON.stringify({ sessionId: 'sess-1', cwd: '/w', status: 'busy' }),
+  );
+  const rec = recorder();
+  let detected: string | undefined;
+  const s = source(rec, fakeSpawn(home, ''), { onOsDetected: (o: string) => (detected = o) });
+  s.start();
+  try {
+    await rec.waitFor((e) => e.t === 'line' && e.line.includes('привет'));
+    await rec.waitFor((e) => e.t === 'status');
+    const lines = rec.log.filter((e) => e.t === 'line');
+    assert.deepEqual(lines.map((e) => (e.t === 'line' ? e.line : '')), ['{"a":1}', '{"b":"привет"}']);
+    assert.ok(lines[0]?.t === 'line' && lines[0].file.endsWith('s1.jsonl'));
+    const states = rec.log.filter((e) => e.t === 'state').map((e) => (e.t === 'state' ? e.kind : ''));
+    assert.deepEqual(states, ['connecting', 'connected']);
+    assert.equal(detected, kind);
+    const st = rec.log.find((e) => e.t === 'status');
+    assert.ok(st?.t === 'status' && st.rec.sessionId === 'sess-1' && st.rec.alive);
+  } finally {
+    s.stop();
+  }
+});
+
+test('a machine with no Claude folder is connected with no sessions', { timeout: 120_000 }, async () => {
+  const rec = recorder();
+  const s = source(rec, fakeSpawn(tmpHome(), ''));
+  s.start();
+  try {
+    await rec.waitFor((e) => e.t === 'clock');
+    assert.ok(rec.log.some((e) => e.t === 'state' && e.kind === 'connected'));
+    assert.equal(rec.log.some((e) => e.t === 'state' && e.kind === 'unreachable'), false);
+    assert.equal(rec.log.some((e) => e.t === 'line' || e.t === 'status'), false);
+  } finally {
+    s.stop();
+  }
+});
+
+test('remote clock is forwarded', { timeout: 120_000 }, async () => {
+  const rec = recorder();
+  const s = source(rec, fakeSpawn(tmpHome(), ''));
+  s.start();
+  try {
+    const c = await rec.waitFor((e) => e.t === 'clock');
+    assert.ok(c.t === 'clock' && Math.abs(c.ms - Date.now()) < 60_000);
+  } finally {
+    s.stop();
+  }
+});
+
+test('auth failure is reported as auth failed with retry in 5', async () => {
+  const rec = recorder();
+  const s = source(rec, fakeSpawn(tmpHome(), 'auth'));
+  s.start();
+  try {
+    const e = await rec.waitFor((x) => x.t === 'state' && x.kind === 'unreachable', 30_000);
+    assert.ok(e.t === 'state' && e.reason === 'auth failed' && e.retryInSec === 5);
+  } finally {
+    s.stop();
+  }
+});
+
+test('host key and timeout failures give their reasons', async () => {
+  for (const [mode, reason] of [
+    ['hostkey', 'host key not trusted: run "ssh dev-box" once in a terminal'],
+    ['timeout', 'timed out'],
+  ] as const) {
+    const rec = recorder();
+    const s = source(rec, fakeSpawn(tmpHome(), mode));
+    s.start();
+    try {
+      const e = await rec.waitFor((x) => x.t === 'state' && x.kind === 'unreachable', 30_000);
+      assert.ok(e.t === 'state' && e.reason === reason);
+    } finally {
+      s.stop();
+    }
+  }
+});
+
+/** A child process that does nothing until the test makes it exit. */
+function inertChild(): ChildProcess & { killed2: boolean; finish(code: number, err?: string): void } {
+  const c = new EventEmitter() as unknown as ChildProcess & { killed2: boolean; finish(code: number, err?: string): void };
+  const stream = (): EventEmitter & { write(): boolean; destroy(): void } =>
+    Object.assign(new EventEmitter(), { write: () => true, destroy: () => undefined });
+  Object.assign(c, { stdin: stream(), stdout: stream(), stderr: stream(), killed2: false });
+  c.kill = (): boolean => {
+    c.killed2 = true;
+    return true;
+  };
+  c.finish = (code, err) => {
+    if (err !== undefined) (c.stderr as unknown as EventEmitter).emit('data', Buffer.from(err));
+    c.emit('close', code);
+  };
+  return c;
+}
+
+test('backoff goes 5, 15, 30, 30, and a frame resets it', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const rec = recorder();
+    const kids: Array<ReturnType<typeof inertChild>> = [];
+    const spawn = (() => {
+      const c = inertChild();
+      kids.push(c);
+      return c;
+    }) as unknown as typeof realSpawn;
+    const s = new SshSource({ target: 'h', sshPath: 'ssh', collector, events: rec.events, spawn });
+    s.start();
+    const waits: number[] = [];
+    const next = (ms: number | undefined): void => {
+      const last = kids[kids.length - 1];
+      assert.ok(last !== undefined);
+      last.finish(255, 'ssh: Could not resolve hostname h');
+      const u = rec.log.filter((e) => e.t === 'state' && e.kind === 'unreachable').pop();
+      assert.ok(u?.t === 'state');
+      waits.push(u.retryInSec ?? -1);
+      if (ms !== undefined) mock.timers.tick(ms);
+    };
+    next(5000);
+    next(15000);
+    next(30000);
+    next(30000);
+    assert.deepEqual(waits, [5, 15, 30, 30]);
+    assert.equal(kids.length, 5);
+    // a frame from the fifth connection resets the backoff
+    (kids[4]?.stdout as unknown as EventEmitter).emit('data', Buffer.from('HELLO 1 posix\n'));
+    next(undefined);
+    assert.equal(waits[4], 5);
+    s.stop();
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('stop ends the process and its retries, and emits nothing afterwards', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const rec = recorder();
+    const kids: Array<ReturnType<typeof inertChild>> = [];
+    const spawn = (() => {
+      const c = inertChild();
+      kids.push(c);
+      return c;
+    }) as unknown as typeof realSpawn;
+    const s = new SshSource({ target: 'h', sshPath: 'ssh', collector, events: rec.events, spawn });
+    s.start();
+    kids[0]?.finish(255, 'Permission denied');
+    const before = rec.log.length;
+    s.stop();
+    mock.timers.tick(60_000);
+    assert.equal(kids.length, 1, 'no reconnect after stop');
+    s.start();
+    s.stop();
+    assert.equal(kids[1]?.killed2, true);
+    kids[1]?.finish(255, 'boom');
+    (kids[1]?.stdout as unknown as EventEmitter).emit('data', Buffer.from('HELLO 1 posix\n'));
+    mock.timers.tick(60_000);
+    assert.equal(kids.length, 2);
+    assert.equal(rec.log.length, before + 1, 'only the connecting state of the restart');
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('stop kills a real connection', { timeout: 120_000 }, async () => {
+  const rec = recorder();
+  const kids: ChildProcess[] = [];
+  const s = source(rec, fakeSpawn(tmpHome(), '', kids));
+  s.start();
+  await rec.waitFor((e) => e.t === 'state' && e.kind === 'connected');
+  const exited = new Promise<void>((resolve) => kids[0]?.on('close', () => resolve()));
+  s.stop();
+  await exited;
+  const n = rec.log.length;
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.equal(rec.log.length, n);
+});
+
+test('a non-contiguous DATA offset is treated as a reset', () => {
+  const rec = recorder();
+  const kids: Array<ReturnType<typeof inertChild>> = [];
+  const spawn = (() => {
+    const c = inertChild();
+    kids.push(c);
+    return c;
+  }) as unknown as typeof realSpawn;
+  const s = new SshSource({ target: 'h', sshPath: 'ssh', collector, events: rec.events, spawn });
+  s.start();
+  const b64 = (t: string): string => Buffer.from(t).toString('base64');
+  const out = kids[0]?.stdout as unknown as EventEmitter;
+  const data = (off: number, text: string): void =>
+    void out.emit('data', Buffer.from(`DATA ${b64('/f.jsonl')} ${off} ${b64(text)}\n`));
+  out.emit('data', Buffer.from('HELLO 1 posix\n'));
+  data(0, 'one\ntw');
+  data(6, 'o\n');
+  data(100, 'x\nthree\n'); // gap: begin again at 100, first (partial) line dropped
+  out.emit('data', Buffer.from(`RESET ${b64('/f.jsonl')}\n`));
+  data(0, 'four\n');
+  s.stop();
+  const trace = rec.log.filter((e) => e.t === 'line' || e.t === 'reset').map((e) => (e.t === 'line' ? e.line : 'RESET'));
+  assert.deepEqual(trace, ['one', 'two', 'RESET', 'three', 'RESET', 'four']);
+});
+
+test('falls back to powershell when sh is missing', { skip: !windows && 'a Windows-only fallback', timeout: 120_000 }, async () => {
+  const rec = recorder();
+  let detected: string | undefined;
+  const s = new SshSource({
+    target: 'dev-box',
+    sshPath: 'ssh',
+    collector,
+    events: rec.events,
+    spawn: fakeSpawn(tmpHome(), 'nosh'),
+    onOsDetected: (o) => (detected = o),
+  });
+  s.start();
+  try {
+    await rec.waitFor((e) => e.t === 'state' && e.kind === 'connected');
+    assert.equal(detected, 'windows');
+    assert.equal(rec.log.some((e) => e.t === 'state' && e.kind === 'unreachable'), false);
+  } finally {
+    s.stop();
+  }
+});
