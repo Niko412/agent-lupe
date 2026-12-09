@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -324,4 +324,18 @@ test('buildCollector writes the parameters first and validates slugs', () => {
     assert.throws(() => buildCollector('windows', { ...params, excludeSlugs: [bad] }, remoteDir), /invalid slug/);
   }
   assert.throws(() => buildCollector('posix', { ...params, windowMinutes: Number('1; rm') }, remoteDir));
+});
+
+test('collect.ps1 parses without errors', { skip: spawnSync('powershell', ['-NoProfile', '-Command', '1'], { stdio: 'ignore' }).error !== undefined && 'no powershell' }, () => {
+  const file = path.join(remoteDir, 'collect.ps1');
+  const cmd =
+    "$e = $null; $t = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($args[0], [ref]$t, [ref]$e); " +
+    "$e | ForEach-Object { $_.Message + ' at line ' + $_.Extent.StartLineNumber }; 'errors=' + @($e).Count";
+  const r = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', '& { ' + cmd + ' }', file], { encoding: 'utf8' });
+  assert.equal(r.stdout.trim(), 'errors=0', r.stdout + r.stderr);
+});
+
+test('collect.sh passes sh -n', { skip: spawnSync('sh', ['-c', ':'], { stdio: 'ignore' }).error !== undefined && 'no sh' }, () => {
+  const r = spawnSync('sh', ['-n', path.join(remoteDir, 'collect.sh')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
 });

@@ -137,8 +137,7 @@ wanted() {
 
 cycle() {
   now=$(date +%s)
-  printf 'CLOCK %s000
-' "$now"
+  printf 'CLOCK %s000\n' "$now"
   : > "$AL_ST/new"
   # Files already followed are checked every cycle; any other file only if it changed inside the window, which one
   # find pass selects without a process per file.
@@ -159,8 +158,7 @@ cycle() {
   fi
   mv "$AL_ST/new" "$AL_ST/files"
   scan_status
-  printf 'END
-'
+  printf 'END\n'
 }
 
 printf 'HELLO 1 posix\n'
