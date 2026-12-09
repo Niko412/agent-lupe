@@ -250,6 +250,36 @@ function suite(kind: 'posix' | 'windows', skip: string | false): void {
     }
   });
 
+  t('many stale logs produce no frames, and ids that are zero-padded or huge do not break a cycle', async () => {
+    const home = tmpHome();
+    const dir = mkdirs(home, '.claude', 'projects', 'proj-a');
+    const sessions = mkdirs(home, '.claude', 'sessions');
+    const old = new Date(Date.now() - 3 * 3_600_000);
+    for (let i = 0; i < 200; i++) {
+      const f = path.join(dir, 'old-' + i + '.jsonl');
+      fs.writeFileSync(f, '{"a":1}\n');
+      fs.utimesSync(f, old, old);
+    }
+    fs.writeFileSync(path.join(dir, 'new.jsonl'), '{"b":2}\n');
+    fs.writeFileSync(path.join(sessions, '08.json'), '{}');
+    fs.writeFileSync(path.join(sessions, '9999999999.json'), '{"pid":9999999999}');
+    const s = start(home, params, kind);
+    try {
+      const frames = await s.cycle();
+      const files = frames.filter((f) => f.type === 'FILE');
+      assert.equal(files.length, 1);
+      assert.ok(files[0]?.type === 'FILE' && files[0].path.endsWith('new.jsonl'));
+      const statuses = frames.filter((f) => f.type === 'STATUS');
+      assert.deepEqual(statuses.map((f) => (f.type === 'STATUS' ? f.pid : 0)), [9_999_999_999]);
+      assert.ok(statuses.every((f) => f.type === 'STATUS' && !f.alive));
+      assert.equal(frames[frames.length - 1]?.type, 'END');
+      const next = await s.cycle();
+      assert.equal(next.some((f) => f.type === 'FILE'), false);
+    } finally {
+      s.stop();
+    }
+  });
+
   t('a stale log is skipped until it changes, and status files report liveness', async () => {
     const home = tmpHome();
     const dir = mkdirs(home, '.claude', 'projects', 'proj-a');

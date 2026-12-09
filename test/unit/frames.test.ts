@@ -64,3 +64,11 @@ test('bad frames become ERR, the stream continues', () => {
   for (const f of out.slice(0, 6)) assert.equal(f.type, 'ERR');
   assert.deepEqual(out[6], { type: 'CLOCK', nowMs: 5 });
 });
+
+test('a line with no newline is cut off, reported once, and the stream resyncs at the next newline', () => {
+  const p = new FrameParser();
+  const out: Frame[] = [];
+  for (let i = 0; i < 20; i++) out.push(...p.push(enc.encode('x'.repeat(100_000))));
+  assert.deepEqual(out, [{ type: 'ERR', message: 'bad frame: line too long' }]);
+  assert.deepEqual(p.push(enc.encode('tail of the long line\nCLOCK 7\n')), [{ type: 'CLOCK', nowMs: 7 }]);
+});

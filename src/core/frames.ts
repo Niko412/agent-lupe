@@ -74,12 +74,17 @@ function parseLine(line: string): Frame {
   }
 }
 
+/** The longest line kept while waiting for its newline: above the longest valid DATA frame (about 262 KB). */
+const MAX_LINE = 300_000;
+
 /**
  * Splits the collector's byte stream into frames. A frame that does not parse becomes an `ERR` frame and the
  * stream continues with the next line. Pure: the caller does the reading.
  */
 export class FrameParser {
   private held = '';
+  /** True while the rest of an oversize line is being thrown away, up to its newline. */
+  private skipping = false;
   private readonly decoder = new TextDecoder('utf-8');
 
   push(chunk: Uint8Array): Frame[] {
@@ -91,6 +96,10 @@ export class FrameParser {
       if (nl === -1) break;
       let line = this.held.slice(start, nl);
       start = nl + 1;
+      if (this.skipping) {
+        this.skipping = false;
+        continue;
+      }
       if (line.endsWith('\r')) line = line.slice(0, -1);
       if (line === '') continue;
       try {
@@ -100,6 +109,13 @@ export class FrameParser {
       }
     }
     this.held = this.held.slice(start);
+    if (this.skipping) {
+      this.held = '';
+    } else if (this.held.length > MAX_LINE) {
+      this.held = '';
+      this.skipping = true;
+      out.push({ type: 'ERR', message: 'bad frame: line too long' });
+    }
     return out;
   }
 }

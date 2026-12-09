@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 # Agent Lupe collector (POSIX). Run as `sh -s` over ssh, with the AL_* parameter header written in front of it.
 # Read-only: it only reads the config folder's projects/*/*.jsonl, projects/*/*/subagents/agent-*.jsonl and
 # sessions/<digits>.json, and keeps its own state in a private temp folder that is removed on exit.
@@ -24,10 +25,6 @@ file_mtime() {
   printf '%s' "$m"
 }
 
-# The offset recorded for a path in the previous cycle, or nothing.
-known_offset() {
-  AL_P=$1 awk '{ i = index($0, " "); if (substr($0, i + 1) == ENVIRON["AL_P"]) { print substr($0, 1, i - 1); exit } }' "$AL_ST/files"
-}
 
 send_data() {
   f=$1
@@ -44,15 +41,17 @@ send_data() {
       *==) pad=2 ;;
       *=) pad=1 ;;
     esac
-    got=$(( ${#chunk} / 4 * 3 - pad ))
+    got=$(( ${#chunk} * 3 / 4 - pad ))
     printf 'DATA %s %s %s\n' "$enc" "$pos" "$chunk"
     pos=$((pos + got))
   done
   AL_POS=$pos
 }
 
+# scan_file <path> <recorded offset or empty>
 scan_file() {
   f=$1
+  off=$2
   [ -f "$f" ] || return 0
   [ ! -L "$f" ] || return 0
   case $f in
@@ -64,9 +63,7 @@ scan_file() {
   tailstart=$((size - AL_TAIL))
   [ "$tailstart" -gt 0 ] || tailstart=0
   reset=0
-  off=$(known_offset "$f")
   if [ -z "$off" ]; then
-    [ "$(file_mtime "$f")" -ge "$AL_CUTOFF" ] || return 0
     start=$tailstart
   elif [ "$size" -eq "$off" ]; then
     printf '%s %s\n' "$off" "$f" >> "$AL_ST/new"
@@ -93,9 +90,9 @@ scan_status() {
     pid=${sf##*/}
     pid=${pid%.json}
     case $pid in
-      '' | *[!0-9]*) continue ;;
+      '' | 0* | *[!0-9]*) continue ;;
     esac
-    [ ${#pid} -le 10 ] && [ "$((pid + 0))" -gt 0 ] || continue
+    [ ${#pid} -le 10 ] || continue
     body=$(head -c 65536 "$sf" 2>/dev/null | b64)
     alive=0
     err=$(kill -0 "$pid" 2>&1) && alive=1
@@ -114,25 +111,56 @@ scan_status() {
   AL_PIDS=$cur
 }
 
+# True when the path is projects/<slug>/<file>.jsonl or projects/<slug>/<session>/subagents/agent-<id>.jsonl and
+# the slug is not excluded. Sets AL_OK=1 or 0.
+wanted() {
+  AL_OK=0
+  rel=${1#"$AL_CFG"/projects/}
+  [ "$rel" != "$1" ] || return 0
+  slug=${rel%%/*}
+  rest=${rel#*/}
+  [ "$rest" != "$rel" ] || return 0
+  case " $AL_EXCLUDE " in
+    *" $slug "*) return 0 ;;
+  esac
+  case $rest in
+    */*)
+      sub=${rest#*/}
+      case $sub in
+        subagents/agent-*/*) ;;
+        subagents/agent-*.jsonl) AL_OK=1 ;;
+      esac
+      ;;
+    *.jsonl) AL_OK=1 ;;
+  esac
+}
+
 cycle() {
   now=$(date +%s)
-  printf 'CLOCK %s000\n' "$now"
-  AL_CUTOFF=$((now - AL_WINDOW * 60))
+  printf 'CLOCK %s000
+' "$now"
   : > "$AL_ST/new"
-  for pdir in "$AL_CFG"/projects/*/; do
-    [ -d "$pdir" ] || continue
-    slug=${pdir%/}
-    slug=${slug##*/}
-    case " $AL_EXCLUDE " in
-      *" $slug "*) continue ;;
-    esac
-    for f in "$pdir"*.jsonl "$pdir"*/subagents/agent-*.jsonl; do
-      scan_file "$f"
-    done
-  done
+  # Files already followed are checked every cycle; any other file only if it changed inside the window, which one
+  # find pass selects without a process per file.
+  sed 's/^[0-9]* //' "$AL_ST/files" > "$AL_ST/paths"
+  while IFS= read -r line; do
+    wanted "${line#* }"
+    [ "$AL_OK" -eq 1 ] || continue
+    scan_file "${line#* }" "${line%% *}"
+  done < "$AL_ST/files"
+  if [ -d "$AL_CFG/projects" ]; then
+    find "$AL_CFG/projects" -type f -name '*.jsonl' -mmin "-$AL_WINDOW" > "$AL_ST/recent" 2>/dev/null
+    while IFS= read -r f; do
+      wanted "$f"
+      [ "$AL_OK" -eq 1 ] || continue
+      grep -Fxq -- "$f" "$AL_ST/paths" && continue
+      scan_file "$f" ''
+    done < "$AL_ST/recent"
+  fi
   mv "$AL_ST/new" "$AL_ST/files"
   scan_status
-  printf 'END\n'
+  printf 'END
+'
 }
 
 printf 'HELLO 1 posix\n'
