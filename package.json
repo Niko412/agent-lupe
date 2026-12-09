@@ -220,6 +220,43 @@
           "group": "navigation@4"
         }
       ],
+      "webview/context": [
+        {
+          "command": "agentLupe.connect",
+          "when": "webviewId == 'agentLupe.sidebar' && webviewSection == 'machine' && !connected",
+          "group": "1_connect@1"
+        },
+        {
+          "command": "agentLupe.disconnect",
+          "when": "webviewId == 'agentLupe.sidebar' && webviewSection == 'machine' && connected",
+          "group": "1_connect@2"
+        },
+        {
+          "command": "agentLupe.remove",
+          "when": "webviewId == 'agentLupe.sidebar' && webviewSection == 'machine' && removable",
+          "group": "9_remove@1"
+        },
+        {
+          "command": "agentLupe.watch",
+          "when": "webviewId == 'agentLupe.sidebar' && webviewSection == 'project' && !watched",
+          "group": "1_watch@1"
+        },
+        {
+          "command": "agentLupe.unwatch",
+          "when": "webviewId == 'agentLupe.sidebar' && webviewSection == 'project' && watched",
+          "group": "1_watch@2"
+        },
+        {
+          "command": "agentLupe.remove",
+          "when": "webviewId == 'agentLupe.sidebar' && webviewSection == 'project' && removable",
+          "group": "9_remove@1"
+        },
+        {
+          "command": "agentLupe.openSession",
+          "when": "webviewId == 'agentLupe.sidebar' && webviewSection == 'session'",
+          "group": "1_open@1"
+        }
+      ],
       "commandPalette": [
         {
           "command": "agentLupe.openSession",

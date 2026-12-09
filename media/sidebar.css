@@ -1,0 +1,242 @@
+/* The sidebar, as the approved mock draws it, with VS Code theme colours in place of the mock's fixed dark ones. */
+
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--vscode-sideBar-background);
+  color: var(--vscode-sideBar-foreground, var(--vscode-foreground));
+  font-family: var(--vscode-font-family);
+  font-size: 13px;
+}
+
+button {
+  all: unset;
+  box-sizing: border-box;
+}
+
+.ell {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.summary {
+  padding: 0 20px 10px;
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+}
+
+/* A machine: chevron, name, connection note, Connect / Disconnect. */
+.machine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 6px 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--vscode-sideBarSectionHeader-foreground, var(--vscode-foreground));
+  /* The mock's header band. Most themes leave sideBarSectionHeader.background transparent or equal to the sidebar,
+     so the band is mixed from the theme's own colours instead. */
+  background: color-mix(in srgb, var(--vscode-foreground) 6%, var(--vscode-sideBar-background));
+  border-top: 1px solid var(--vscode-sideBarSectionHeader-border, var(--vscode-sideBar-background));
+}
+
+.machine .toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  cursor: pointer;
+}
+
+.machine .toggle[disabled] {
+  cursor: default;
+}
+
+.machine .chev {
+  flex: none;
+}
+
+.machine.collapsed .chev {
+  transform: rotate(-90deg);
+}
+
+.machine .note {
+  flex: 1;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--vscode-descriptionForeground);
+}
+
+.machine .note.error {
+  color: var(--vscode-errorForeground);
+}
+
+/* The small outlined buttons: Connect / Disconnect, Watch / Unwatch. */
+.pill {
+  flex: none;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 16px;
+  padding: 1px 7px;
+  border-radius: 3px;
+  color: var(--vscode-foreground);
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 35%, transparent);
+}
+
+.pill:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+  border-color: color-mix(in srgb, var(--vscode-foreground) 55%, transparent);
+}
+
+.pill:focus-visible,
+.toggle:focus-visible,
+.row:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+
+/* A project: folder, path, session count, Watch / Unwatch. */
+.project {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 6px 0 22px;
+}
+
+.project.unwatched {
+  opacity: 0.55;
+}
+
+.project .folder {
+  flex: none;
+  color: var(--vscode-charts-yellow);
+}
+
+.project .path {
+  flex: 1;
+  font-size: 12px;
+  color: var(--vscode-foreground);
+}
+
+.project .count {
+  flex: none;
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+}
+
+/* A session: three lines, as in the mock. */
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 7px 12px 8px 22px;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+}
+
+.row:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.row.selected {
+  background: var(--vscode-list-inactiveSelectionBackground);
+  border-left-color: var(--vscode-focusBorder);
+}
+
+.row .line1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.row .dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--state);
+}
+
+.row .title {
+  font-weight: 600;
+  color: var(--vscode-foreground);
+}
+
+.row .branch {
+  flex: 1;
+  color: var(--vscode-descriptionForeground);
+}
+
+.row .state {
+  flex: none;
+  font-size: 11px;
+  color: var(--state);
+}
+
+.row .age {
+  flex: none;
+  width: 30px;
+  text-align: right;
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.row .action,
+.row .said {
+  display: block;
+  width: 100%;
+  padding-left: 17px;
+  box-sizing: border-box;
+  font-size: 12px;
+}
+
+.row .action {
+  font-family: var(--vscode-editor-font-family, monospace);
+  color: var(--action);
+}
+
+.row .said {
+  font-style: italic;
+  color: var(--vscode-descriptionForeground);
+}
+
+/* State colours: the dot and label take --state, the action line --action. */
+.st-waiting {
+  --state: var(--vscode-charts-orange);
+  --action: var(--vscode-charts-orange);
+}
+
+.st-running {
+  --state: var(--vscode-charts-green);
+  --action: var(--vscode-symbolIcon-variableForeground, var(--vscode-textLink-foreground));
+}
+
+.st-busy {
+  --state: var(--vscode-charts-green);
+  --action: var(--vscode-descriptionForeground);
+}
+
+.st-noresult {
+  --state: var(--vscode-charts-yellow);
+  --action: var(--vscode-charts-yellow);
+}
+
+.st-idle,
+.st-other {
+  --state: var(--vscode-disabledForeground, var(--vscode-descriptionForeground));
+  --action: var(--vscode-descriptionForeground);
+}
+
+.st-format {
+  --state: var(--vscode-charts-red);
+  --action: var(--vscode-errorForeground);
+}

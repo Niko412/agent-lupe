@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { webviewHtml } from '../../src/extension/webviewHtml.ts';
 
 const root = path.join(import.meta.dirname, '..', '..');
 const read = (p: string): string => fs.readFileSync(path.join(root, p), 'utf8');
@@ -101,5 +102,61 @@ test('the activity bar icon uses currentColor and no other colour', () => {
   assert.ok(!/\b(?:rgb|hsl)a?\(/i.test(svg), 'rgb/hsl colour in the icon');
   for (const m of svg.matchAll(/\b(?:stroke|fill|color)="([^"]*)"/g)) {
     assert.ok(['currentColor', 'none'].includes(m[1]!), `colour value ${m[1]}`);
+  }
+});
+
+test('no innerHTML or eval in src/webview', () => {
+  const files = sourceFiles('src/webview');
+  assert.ok(files.length > 0, 'src/webview has no scripts');
+  const banned = [
+    /\binnerHTML\b/,
+    /\bouterHTML\b/,
+    /\binsertAdjacentHTML\b/,
+    /\bdocument\.write/,
+    /\beval\s*\(/,
+    /\bnew\s+Function\b/,
+    /\bsetAttribute\(\s*['"]style['"]/,
+    /\bsetAttribute\(\s*['"]on/i,
+  ];
+  for (const f of files) {
+    const text = read(f);
+    for (const re of banned) assert.ok(!re.test(text), `${f} uses ${re}`);
+  }
+});
+
+test('the CSP has no remote source', () => {
+  const html = webviewHtml({ cspSource: 'CSPSOURCE', nonce: 'N0nce', scriptUri: 'SCRIPT', styleUri: 'STYLE', title: 'T' });
+  const meta = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html);
+  assert.ok(meta, 'no CSP meta tag');
+  const directives = new Map(
+    meta[1]!
+      .split(';')
+      .map((d) => d.trim().split(/\s+/))
+      .filter((d) => d[0] !== '')
+      .map((d) => [d[0]!, d.slice(1)] as const),
+  );
+  assert.deepEqual([...directives.keys()].sort(), ['default-src', 'img-src', 'script-src', 'style-src']);
+  assert.deepEqual(directives.get('default-src'), ["'none'"]);
+  assert.deepEqual(directives.get('script-src'), ["'nonce-N0nce'"]);
+  assert.deepEqual(directives.get('style-src'), ['CSPSOURCE']);
+  assert.deepEqual(directives.get('img-src'), ['CSPSOURCE']);
+  // The only resources the page loads are the two it was given, and the script carries the nonce.
+  assert.deepEqual([...html.matchAll(/\b(?:src|href)="([^"]*)"/g)].map((m) => m[1]).sort(), ['SCRIPT', 'STYLE']);
+  assert.match(html, /<script nonce="N0nce" src="SCRIPT"><\/script>/);
+  assert.ok(!/<script(?![^>]*\bsrc=)/.test(html), 'an inline script');
+  assert.ok(!/\bstyle="/.test(html) && !/<style/.test(html), 'an inline style');
+  for (const f of sourceFiles('src/extension')) {
+    assert.ok(!/connect-src|unsafe-(?:inline|eval)/.test(read(f)), `${f} widens the CSP`);
+  }
+});
+
+test('each webview row menu names a declared command and a webview section', () => {
+  const commands = new Set((pkg.contributes.commands ?? []).map((c: { command: string }) => c.command));
+  const items: { command: string; when?: string }[] = pkg.contributes.menus['webview/context'] ?? [];
+  assert.ok(items.length > 0, 'no webview/context menus');
+  for (const i of items) {
+    assert.ok(commands.has(i.command), `${i.command} is not declared`);
+    assert.match(i.when ?? '', /webviewId == 'agentLupe\.sidebar'/);
+    assert.match(i.when ?? '', /webviewSection == '(?:machine|project|session)'/);
   }
 });
