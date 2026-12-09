@@ -1,0 +1,127 @@
+{
+  "name": "agent-lupe",
+  "displayName": "Agent Lupe",
+  "description": "A read-only magnifier for Claude Code sessions on this machine and over SSH: see what each agent is doing, and what it did, in the sidebar.",
+  "version": "0.1.0",
+  "type": "module",
+  "publisher": "NikolayChernuha",
+  "author": {
+    "name": "Nikolay Chernuha"
+  },
+  "license": "MIT",
+  "icon": "images/icon-256.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Niko412/agent-lupe.git"
+  },
+  "homepage": "https://github.com/Niko412/agent-lupe#readme",
+  "bugs": {
+    "url": "https://github.com/Niko412/agent-lupe/issues"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other",
+    "Visualization"
+  ],
+  "keywords": [
+    "claude code",
+    "agent",
+    "sessions",
+    "ssh",
+    "monitor",
+    "read-only"
+  ],
+  "galleryBanner": {
+    "color": "#0b2a4a",
+    "theme": "dark"
+  },
+  "main": "./dist/extension.js",
+  "extensionKind": [
+    "ui"
+  ],
+  "activationEvents": [
+    "onView:agentLupe.sidebar"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "agentLupe",
+          "title": "Agent Lupe",
+          "icon": "media/agent-lupe.svg"
+        }
+      ]
+    },
+    "views": {
+      "agentLupe": [
+        {
+          "type": "webview",
+          "id": "agentLupe.sidebar",
+          "name": "Agent Lupe"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Agent Lupe",
+      "properties": {
+        "agentLupe.hosts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "application",
+          "description": "SSH hosts to watch in addition to the ones found in your SSH config and recent Remote-SSH folders."
+        },
+        "agentLupe.sshPath": {
+          "type": "string",
+          "default": "",
+          "scope": "application",
+          "description": "Path to the ssh program. Empty uses remote.SSH.path, then ssh from PATH."
+        },
+        "agentLupe.activeWindowMinutes": {
+          "type": "number",
+          "default": 60,
+          "minimum": 1,
+          "scope": "application",
+          "description": "A session counts as active when its log changed within this many minutes."
+        },
+        "agentLupe.busySeconds": {
+          "type": "number",
+          "default": 30,
+          "minimum": 1,
+          "scope": "application",
+          "description": "A session shows as busy while its log changed within this many seconds."
+        },
+        "agentLupe.noResultSeconds": {
+          "type": "number",
+          "default": 30,
+          "minimum": 1,
+          "scope": "application",
+          "description": "A tool call with no result after this many seconds is marked as waiting."
+        },
+        "agentLupe.showLocal": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "description": "Show the sessions on this machine."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test test/unit/*.test.ts",
+    "build": "node esbuild.mjs",
+    "package": "vsce package --readme-path MARKETPLACE.md"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/vscode": "1.85",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}
