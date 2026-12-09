@@ -1,0 +1,2 @@
+{"type":"user","uuid":"p1","timestamp":"2026-12-09T13:00:00.000Z","sessionId":"s-sub","isSidechain":false,"message":{"role":"user","content":"Survey the repo"}}
+{"type":"assistant","uuid":"p2","timestamp":"2026-12-09T13:00:01.000Z","sessionId":"s-sub","isSidechain":false,"message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_task1","name":"Task","input":{"description":"Survey the modules","prompt":"List the modules."}}]}}

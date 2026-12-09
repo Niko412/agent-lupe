@@ -1,0 +1,7 @@
+{"type":"file-history-snapshot","messageId":"m0","snapshot":{}}
+{"type":"user","uuid":"u1","parentUuid":null,"timestamp":"2026-12-09T10:00:00.000Z","sessionId":"s-basic","cwd":"C:\\work\\demo app","gitBranch":"main","isSidechain":false,"isMeta":false,"version":"2.1.0","message":{"role":"user","content":"Fix the widget test"}}
+{"type":"ai-title","aiTitle":"Fix the widget test","sessionId":"s-basic"}
+{"type":"assistant","uuid":"a1","parentUuid":"u1","timestamp":"2026-12-09T10:00:02.000Z","sessionId":"s-basic","cwd":"C:\\work\\demo app","gitBranch":"main","isSidechain":false,"version":"2.1.0","message":{"role":"assistant","content":[{"type":"thinking","thinking":""},{"type":"text","text":"I will run the tests first."}]}}
+{"type":"assistant","uuid":"a2","parentUuid":"a1","timestamp":"2026-12-09T10:00:03.000Z","sessionId":"s-basic","isSidechain":false,"message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"command":"npm test"}}]}}
+{"type":"attachment","uuid":"x1","timestamp":"2026-12-09T10:00:03.500Z","sessionId":"s-basic","attachment":{"type":"hook"}}
+{"type":"user","uuid":"u2","parentUuid":"a2","timestamp":"2026-12-09T10:00:05.000Z","sessionId":"s-basic","isSidechain":false,"message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"2 passed","is_error":false}]}}
