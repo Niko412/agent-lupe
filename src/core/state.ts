@@ -66,15 +66,15 @@ export function deriveState(
     const sub = isSubagentCall(pending) ? s.latestSubagentEvent() : undefined;
     if (sub !== undefined && sub.at > pending.at) {
       const subPending = s.pendingSubagentTool();
-      const action = oneLine(`agent: ${sub.text}`);
+      const action = `agent: ${oneLine(sub.text) || 'working…'}`;
       if (subPending !== undefined && now - subPending.at >= o.noResultMs) {
-        return { state: 'no result', action, actionLong: noResult(now - subPending.at) };
+        return { state: 'no result', action, actionLong: noResult(now - subPending.at, live !== undefined) };
       }
       return { state: 'running', action, actionLong: action };
     }
     const age = now - pending.at;
     if (age >= o.noResultMs) {
-      return { state: 'no result', action: call(pending), actionLong: noResult(age) };
+      return { state: 'no result', action: call(pending), actionLong: noResult(age, live !== undefined) };
     }
     const action = call(pending);
     return { state: 'running', action, actionLong: action };
@@ -89,5 +89,5 @@ export function deriveState(
   return { state: 'idle', action: 'idle', actionLong: 'idle' };
 }
 
-const noResult = (ageMs: number): string =>
-  `No result for ${formatAge(ageMs)}: still running, or waiting (no status file to tell)`;
+const noResult = (ageMs: number, hasStatus: boolean): string =>
+  `No result for ${formatAge(ageMs)}: still running, or waiting${hasStatus ? '' : ' (no status file to tell)'}`;

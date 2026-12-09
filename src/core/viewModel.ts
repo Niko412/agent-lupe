@@ -24,7 +24,8 @@ export interface DetailEvent {
   output?: string;
   outputLines: number;
   note: string;
-  noteKind: 'ok' | 'failed' | 'running' | 'no result' | 'agent' | '';
+  noteKind: 'ok' | 'failed' | 'running' | 'no result' | '';
+  agent?: string;
 }
 
 export interface DetailView extends SessionRow {
@@ -73,7 +74,7 @@ function build(i: ViewInput, now: number, o: StateOptions): { row: SessionRow; a
     branch: i.model.branch ?? '',
     title: i.status?.name ?? i.model.title ?? folder,
     state: v.state,
-    age: formatAge(now - i.model.lastEventAt),
+    age: i.model.lastEventAt > 0 ? formatAge(now - i.model.lastEventAt) : '',
     action: v.action,
     said,
   };
@@ -108,10 +109,7 @@ function detailEvent(e: SessionEvent, now: number, o: StateOptions): DetailEvent
       d.noteKind = 'running';
     }
   }
-  if (e.agent !== undefined) {
-    d.note = `agent ${e.agent}`;
-    d.noteKind = 'agent';
-  }
+  if (e.agent !== undefined) d.agent = e.agent;
   return d;
 }
 
@@ -129,7 +127,7 @@ export function buildDetail(i: ViewInput, now: number, o: StateOptions): DetailV
 export function summaryLine(rows: SessionRow[], windowMinutes: number): string {
   const c = counts(rows);
   const span = windowMinutes === 60 ? 'hour' : `${windowMinutes} minutes`;
-  return `${rows.length} sessions active in the last ${span} · ${c.busy} busy · ${c.waiting} waiting for you · ${c.noResult} with no result`;
+  return `${rows.length} ${rows.length === 1 ? 'session' : 'sessions'} active in the last ${span} · ${c.busy} busy · ${c.waiting} waiting for you · ${c.noResult} with no result`;
 }
 
 export function statusBarText(rows: SessionRow[]): string {

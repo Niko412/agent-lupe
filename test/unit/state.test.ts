@@ -154,3 +154,35 @@ test('claudeProjectSlug', () => {
   assert.equal(claudeProjectSlug('/home/ci/git/OrcaScreen'), '-home-ci-git-OrcaScreen');
   assert.equal(claudeProjectSlug('C:\\Users\\A B\\repo'), 'C--Users-A-B-repo');
 });
+
+test('no result drops the no-status-file hint when a live status file exists', () => {
+  const m = model(toolUse('a', NOW - 30_000));
+  assert.equal(deriveState(m, st('busy'), NOW, O).actionLong, 'No result for 30s: still running, or waiting');
+  assert.equal(deriveState(m, st('idle'), NOW, O).actionLong, 'No result for 30s: still running, or waiting');
+  assert.equal(deriveState(m, st('busy', false), NOW, O).actionLong, 'No result for 30s: still running, or waiting (no status file to tell)');
+});
+
+test('waiting beats format not recognised', () => {
+  const m = model(said(NOW - 1000));
+  for (let i = 0; i < 20; i++) m.noteBadLine();
+  assert.equal(deriveState(m, st('waiting'), NOW, O).state, 'waiting for you');
+});
+
+test('a pending tool beats an unknown status', () => {
+  assert.equal(deriveState(model(toolUse('a', NOW - 1000)), st('compacting'), NOW, O).state, 'running');
+});
+
+test('waiting with only a subagent pending tool', () => {
+  const m = new SessionModel('s', LIMITS);
+  m.apply(toolUse('x', NOW - 5_000, 'Grep', { pattern: 'foo', path: 'src' }), 'a1');
+  const v = deriveState(m, st('waiting'), NOW, O);
+  assert.equal(v.state, 'waiting for you');
+  assert.equal(v.actionLong, 'Waiting for you: Grep "foo" in src');
+});
+
+test('an empty subagent text falls back to working…', () => {
+  const m = new SessionModel('s', LIMITS);
+  m.apply(toolUse('t', NOW - 10_000, 'Task', { description: 'explore' }));
+  m.apply(toolUse('x', NOW - 5_000, 'Task', {}), 'a1');
+  assert.equal(deriveState(m, undefined, NOW, O).action, 'agent: working…');
+});

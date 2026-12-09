@@ -75,7 +75,9 @@ test('a recent pending tool is running; subagent events carry the agent note', (
   m.apply(rec({ at: NOW - 5_000, role: 'assistant', uuid: 'p', blocks: [{ type: 'tool_use', id: 'p1', name: 'Task', input: { description: 'dig' } }] }));
   m.apply(rec({ at: NOW - 2_000, role: 'assistant', uuid: 'q', blocks: [{ type: 'tool_use', id: 'q1', name: 'Read', input: { file_path: '/y' } }] }), 'agent-7');
   const d = buildDetail({ machineId: 'local', host: 'local', sessionId: 's1', model: m }, NOW, O);
-  assert.equal(d.events[0]!.noteKind, 'agent');
+  assert.equal(d.events[0]!.agent, 'agent-7');
+  assert.equal(d.events[0]!.noteKind, 'running');
+  assert.equal(d.events[1]!.agent, undefined);
   assert.equal(d.events[1]!.noteKind, 'running');
   assert.equal(d.action, 'agent: /y');
 });
@@ -98,4 +100,23 @@ test('summaryLine for 60 and 30 minutes; busy counts running and busy', () => {
 test('statusBarText', () => {
   const rows = [row('running'), row('busy'), row('waiting for you'), row('no result'), row('idle')];
   assert.equal(statusBarText(rows), 'Agent Lupe: 2 busy · 1 waiting · 1 with no result');
+});
+
+test('a failed subagent tool keeps its failed note and carries the agent name', () => {
+  const m = new SessionModel('s1', LIMITS);
+  m.apply(rec({ at: NOW - 5_000, role: 'assistant', uuid: 'q', blocks: [{ type: 'tool_use', id: 'q1', name: 'Read', input: { file_path: '/y' } }] }), 'agent-7');
+  m.apply(rec({ at: NOW - 4_000, type: 'user', role: 'user', uuid: 'r', blocks: [{ type: 'tool_result', toolUseId: 'q1', text: 'nope', isError: true }] }), 'agent-7');
+  const e = buildDetail({ machineId: 'local', host: 'local', sessionId: 's1', model: m }, NOW, O).events[0]!;
+  assert.equal(e.note, 'failed');
+  assert.equal(e.noteKind, 'failed');
+  assert.equal(e.agent, 'agent-7');
+});
+
+test('a session with no events has an empty age', () => {
+  const m = new SessionModel('s1', LIMITS);
+  assert.equal(buildRow({ machineId: 'local', host: 'local', sessionId: 's1', model: m }, NOW, O).age, '');
+});
+
+test('summaryLine says 1 session for exactly one', () => {
+  assert.equal(summaryLine([row('busy')], 60), '1 session active in the last hour · 1 busy · 0 waiting for you · 0 with no result');
 });
