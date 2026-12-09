@@ -122,6 +122,7 @@ function suite(kind: 'posix' | 'windows', skip: string | false): void {
     fs.writeFileSync(path.join(dir, 'x.jsonl'), body);
     fs.writeFileSync(path.join(sub, 'agent-1.jsonl'), '{"c":3}\n');
     fs.writeFileSync(path.join(dir, 'notes.txt'), 'ignored');
+    fs.writeFileSync(path.join(sub, 'other.jsonl'), '{"d":4}\n');
     const s = start(home, params, kind);
     try {
       const frames = await s.cycle();
@@ -133,6 +134,7 @@ function suite(kind: 'posix' | 'windows', skip: string | false): void {
       assert.equal(d?.bytes.toString('utf8'), body);
       assert.equal(dataOf(frames, 'agent-1.jsonl')?.bytes.toString('utf8'), '{"c":3}\n');
       assert.equal(frames.some((f) => 'path' in f && f.path.endsWith('notes.txt')), false);
+      assert.equal(frames.some((f) => 'path' in f && f.path.endsWith('other.jsonl')), false, 'only agent-*.jsonl under subagents');
     } finally {
       s.stop();
     }

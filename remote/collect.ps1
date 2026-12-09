@@ -1,6 +1,6 @@
 # Agent Lupe collector (Windows PowerShell 5.1+). Run as `powershell -NoProfile -Command -` over ssh, with the
 # $AL_* parameter header written in front of it.
-# Read-only: it only reads the config folder's projects\*\*.jsonl, projects\*\*\subagents\*.jsonl and
+# Read-only: it only reads the config folder's projects\*\*.jsonl, projects\*\*\subagents\agent-*.jsonl and
 # sessions\<digits>.json, opened with FileShare ReadWrite, Delete so it never blocks Claude Code. Its state is in memory.
 # One frame per line on stdout: HELLO, CLOCK, FILE, RESET, DATA, STATUS, GONE, END, ERR. Paths and payloads are base64.
 # The script loops until stdout closes (the ssh connection dropped).
@@ -102,7 +102,7 @@ function Invoke-Cycle {
       foreach ($sd in @(Get-ChildItem -LiteralPath $d.FullName -Directory -Force -ErrorAction SilentlyContinue)) {
         $sub = Join-Path $sd.FullName 'subagents'
         if (Test-Path -LiteralPath $sub -PathType Container) {
-          $files += @(Get-ChildItem -LiteralPath $sub -Filter '*.jsonl' -File -Force -ErrorAction SilentlyContinue)
+          $files += @(Get-ChildItem -LiteralPath $sub -Filter 'agent-*.jsonl' -File -Force -ErrorAction SilentlyContinue)
         }
       }
       foreach ($fi in $files) { Send-File $fi $cutoff $seen }

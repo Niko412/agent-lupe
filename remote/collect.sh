@@ -1,5 +1,5 @@
 # Agent Lupe collector (POSIX). Run as `sh -s` over ssh, with the AL_* parameter header written in front of it.
-# Read-only: it only reads the config folder's projects/*/*.jsonl, projects/*/*/subagents/*.jsonl and
+# Read-only: it only reads the config folder's projects/*/*.jsonl, projects/*/*/subagents/agent-*.jsonl and
 # sessions/<digits>.json, and keeps its own state in a private temp folder that is removed on exit.
 # One frame per line on stdout: HELLO, CLOCK, FILE, RESET, DATA, STATUS, GONE, END. Paths and payloads are base64.
 # The script loops until stdout closes (the ssh connection dropped).
@@ -126,7 +126,7 @@ cycle() {
     case " $AL_EXCLUDE " in
       *" $slug "*) continue ;;
     esac
-    for f in "$pdir"*.jsonl "$pdir"*/subagents/*.jsonl; do
+    for f in "$pdir"*.jsonl "$pdir"*/subagents/agent-*.jsonl; do
       scan_file "$f"
     done
   done
