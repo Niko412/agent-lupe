@@ -32,3 +32,38 @@ jobs:
           done
       - run: npm run typecheck
       - run: npm test
+
+  integration:
+    needs: unit
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, vscode: '1.85.0' }
+          - { os: ubuntu-latest, vscode: stable }
+          - { os: windows-latest, vscode: stable }
+          - { os: macos-latest, vscode: stable }
+    name: integration (${{ matrix.os }}, VS Code ${{ matrix.vscode }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/cache@v4
+        with:
+          path: .vscode-test
+          key: vscode-${{ matrix.vscode }}-${{ runner.os }}
+      - name: Integration tests in VS Code ${{ matrix.vscode }} (Linux, virtual display)
+        if: runner.os == 'Linux'
+        env:
+          VSCODE_VERSION: ${{ matrix.vscode }}
+        run: xvfb-run -a npm run test:integration
+      - name: Integration tests in VS Code ${{ matrix.vscode }}
+        if: runner.os != 'Linux'
+        env:
+          VSCODE_VERSION: ${{ matrix.vscode }}
+        run: npm run test:integration
