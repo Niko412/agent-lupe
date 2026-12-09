@@ -51,26 +51,66 @@ test('same host from config and recent is one machine, keeping the user', () => 
   });
   const remote = r.machines().filter((m) => m.id !== 'local');
   assert.equal(remote.length, 1);
-  assert.equal(remote[0]?.id, 'ssh:ubuntu-ci-2');
+  assert.equal(remote[0]?.id, 'ssh:ci@ubuntu-ci-2');
   assert.equal(remote[0]?.target, 'ci@ubuntu-ci-2');
   assert.equal(remote[0]?.label, 'ubuntu-ci-2');
   assert.equal(remote[0]?.kind, 'ssh-config');
 });
 
-test('the id stays the same whichever sources found the host', () => {
-  const a = new Registry(store());
-  a.setDiscovered({ ...EMPTY, sshConfig: ['box'] });
-  const b = new Registry(store());
-  b.setDiscovered({ ...EMPTY, recent: [{ host: 'me@BOX', path: '/x' }] });
-  assert.equal(a.machines()[1]?.id, b.machines()[1]?.id);
-  assert.equal(b.machines()[1]?.kind, 'recent');
+test('ids are stable: the same input gives the same ids, user-less is ssh:<host>, with user ssh:<user>@<host>', () => {
+  const d = { ...EMPTY, sshConfig: ['box'], recent: [{ host: 'me@BOX', path: '/x' }] };
+  const ids = (): string[] => {
+    const r = new Registry(store());
+    r.setDiscovered(d);
+    return r.machines().map((m) => m.id);
+  };
+  assert.deepEqual(ids(), ids());
+  const bare = new Registry(store());
+  bare.setDiscovered({ ...EMPTY, sshConfig: ['Box'] });
+  assert.equal(bare.machines()[1]?.id, 'ssh:box');
+});
+
+test('two users on one host are two machines', () => {
+  const r = new Registry(store());
+  r.setDiscovered({
+    ...EMPTY,
+    recent: [{ host: 'ci@h', path: '/a' }, { host: 'root@h', path: '/b' }],
+  });
+  const remote = r.machines().slice(1);
+  assert.deepEqual(remote.map((m) => [m.id, m.target, m.label]), [
+    ['ssh:ci@h', 'ci@h', 'ci@h'],
+    ['ssh:root@h', 'root@h', 'root@h'],
+  ]);
+  assert.deepEqual(r.recentFolders('ssh:ci@h'), ['/a']);
+  assert.deepEqual(r.recentFolders('ssh:root@h'), ['/b']);
+  r.connect('ssh:root@h');
+  assert.deepEqual(r.machines().slice(1).map((m) => m.connected), [false, true]);
+});
+
+test('a user-less entry next to two user entries stays its own machine', () => {
+  const r = new Registry(store());
+  r.setDiscovered({ ...EMPTY, sshConfig: ['h'], recent: [{ host: 'ci@h', path: '/a' }, { host: 'root@h', path: '/b' }] });
+  assert.deepEqual(r.machines().slice(1).map((m) => m.id).sort(), ['ssh:ci@h', 'ssh:h', 'ssh:root@h']);
+});
+
+test('a user-less entry merges into a single user entry and takes its id and recent folders', () => {
+  const r = new Registry(store());
+  r.setDiscovered({
+    ...EMPTY,
+    sshConfig: ['h'],
+    recent: [{ host: 'ci@h', path: '/a' }, { host: 'h', path: '/b' }],
+  });
+  const remote = r.machines().slice(1);
+  assert.equal(remote.length, 1);
+  assert.deepEqual([remote[0]?.id, remote[0]?.target], ['ssh:ci@h', 'ci@h']);
+  assert.deepEqual(r.recentFolders('ssh:ci@h'), ['/a', '/b']);
 });
 
 test('an added machine wins the target and kind, and keeps its label', () => {
   const r = new Registry(store());
   r.setDiscovered({
     sshConfig: ['box'],
-    recent: [{ host: 'other@box', path: '/x' }],
+    recent: [{ host: 'me@box', path: '/x' }],
     added: [{ target: 'me@box', label: 'My box' }],
   });
   const m = r.machines()[1];
@@ -115,6 +155,16 @@ test('added projects are listed, flagged, persisted and removable', () => {
   assert.deepEqual(b.projects('local', []), []);
 });
 
+test('removeProject drops the added mark only, never sets unwatched', () => {
+  const r = new Registry(store());
+  r.addProject('local', '/p/hand');
+  r.removeProject('local', '/p/hand');
+  assert.equal(r.excludedSlugs('local').size, 0);
+  assert.deepEqual(r.projects('local', ['/p/hand']), [
+    { machineId: 'local', path: '/p/hand', watched: true, added: false },
+  ]);
+});
+
 test('recent folders are not tree rows', () => {
   const r = new Registry(store());
   r.setDiscovered({
@@ -127,8 +177,8 @@ test('recent folders are not tree rows', () => {
     ],
     added: [],
   });
-  assert.deepEqual(r.projects('ssh:box', []), []);
-  assert.deepEqual(r.recentFolders('ssh:box'), ['/a', '/b']);
+  assert.deepEqual(r.projects('ssh:me@box', []), []);
+  assert.deepEqual(r.recentFolders('ssh:me@box'), ['/a', '/b']);
   assert.deepEqual(r.recentFolders('local'), []);
 });
 

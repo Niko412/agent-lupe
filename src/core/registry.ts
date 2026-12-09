@@ -32,12 +32,15 @@ const LOCAL = 'local';
 /** The host part of a target: what follows the last `@`. User, if any, never takes part in identity. */
 const hostOf = (target: string): string => target.slice(target.lastIndexOf('@') + 1);
 const hasUser = (target: string): boolean => target.includes('@');
+const userOf = (target: string): string => (hasUser(target) ? target.slice(0, target.lastIndexOf('@')) : '');
 /**
- * Stable machine id: `ssh:` + lower-cased host part. The user is not in it, so the same host found in ssh config
- * (`box`), in a recent folder (`ci@box`) or added by hand gets one id whichever source finds it, and the id
- * saved in `agentLupe.connected` survives a change of source. Same host with two different users is one machine.
+ * Stable machine id. A user-less host is `ssh:<host>`, lower-cased. A target that names a user is
+ * `ssh:<user>@<host>`: each account has its own ~/.claude, so `ci@h` and `root@h` are two machines. A user-less
+ * entry merges into the one user entry of its host (see machines()) and then takes that entry's id.
+ * The same discovery input always gives the same ids.
  */
-const idOf = (target: string): string => `ssh:${hostOf(target).toLowerCase()}`;
+const idOf = (target: string): string =>
+  `ssh:${hasUser(target) ? `${userOf(target)}@` : ''}${hostOf(target).toLowerCase()}`;
 
 type Rec = Record<string, string[]>;
 const RANK = { added: 0, 'ssh-config': 1, recent: 2 } as const;
@@ -57,31 +60,59 @@ export class Registry {
     this.fire();
   }
 
-  /** Local first, then by label. One machine per host; an added target wins, then one that has a user. */
+  /**
+   * Local first, then by label. Entries merge by host when at most one side names a user: `box` + `ci@box` is one
+   * machine with target `ci@box`; `ci@box` and `root@box` stay two. Within one machine an added target wins, then
+   * the one with a user; kind ranks added > ssh-config > recent.
+   */
   machines(): Machine[] {
     const connected = new Set(this.store.get<string[]>(K_CONNECTED, [LOCAL]));
     const byId = new Map<string, Machine>();
-    const add = (target: string, kind: keyof typeof RANK, label?: string): void => {
-      if (!isValidTarget(target)) return;
-      const id = idOf(target);
-      const cur = byId.get(id);
-      if (cur === undefined) {
-        byId.set(id, { id, label: label ?? hostOf(target), target, kind: kind, connected: connected.has(id) });
-        return;
-      }
+    const merge = (cur: Machine, target: string, kind: keyof typeof RANK, label?: string): void => {
       const curKind = cur.kind as keyof typeof RANK;
-      const better = RANK[kind] < RANK[curKind];
       if (kind === 'added' && curKind !== 'added') {
         cur.target = target;
         if (label !== undefined) cur.label = label;
       } else if (curKind !== 'added' && hasUser(target) && !hasUser(cur.target ?? '')) {
         cur.target = target;
       }
-      if (better) cur.kind = kind;
+      if (RANK[kind] < RANK[curKind]) cur.kind = kind;
+    };
+    const add = (target: string, kind: keyof typeof RANK, label?: string): void => {
+      if (!isValidTarget(target)) return;
+      const id = idOf(target);
+      const cur = byId.get(id);
+      if (cur === undefined) {
+        byId.set(id, { id, label: label ?? hostOf(target), target, kind, connected: false });
+      } else {
+        merge(cur, target, kind, label);
+      }
     };
     for (const a of this.d.added) add(a.target, 'added', a.label);
     for (const h of this.d.sshConfig) add(h, 'ssh-config');
     for (const r of this.d.recent) add(r.host, 'recent');
+
+    const byHost = new Map<string, Machine[]>();
+    for (const m of byId.values()) {
+      const h = hostOf(m.target ?? '').toLowerCase();
+      byHost.set(h, [...(byHost.get(h) ?? []), m]);
+    }
+    for (const [host, ms] of byHost) {
+      const withUser = ms.filter((m) => hasUser(m.target ?? ''));
+      const bare = ms.find((m) => !hasUser(m.target ?? ''));
+      if (withUser.length === 1 && bare !== undefined) {
+        const only = withUser[0];
+        if (only !== undefined) {
+          const keep = only.target;
+          merge(only, bare.target ?? host, bare.kind as keyof typeof RANK, bare.kind === 'added' ? bare.label : undefined);
+          only.target = keep;
+          byId.delete(bare.id);
+        }
+      } else if (withUser.length > 1) {
+        for (const m of withUser) if (m.kind !== 'added') m.label = m.target ?? m.label;
+      }
+    }
+    for (const m of byId.values()) m.connected = connected.has(m.id);
     const remote = [...byId.values()].sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
     return [{ id: LOCAL, label: 'this PC', kind: 'local', connected: connected.has(LOCAL) }, ...remote];
   }
@@ -125,9 +156,18 @@ export class Registry {
 
   /** Folders VS Code recently opened on this machine, for the Add project… picker only. */
   recentFolders(machineId: string): string[] {
+    const ms = this.machines();
     const out: string[] = [];
     for (const r of this.d.recent) {
-      if (isValidTarget(r.host) && idOf(r.host) === machineId && !out.includes(r.path)) out.push(r.path);
+      if (!isValidTarget(r.host) || out.includes(r.path)) continue;
+      let id = idOf(r.host);
+      if (!ms.some((m) => m.id === id)) {
+        // a user-less entry merged into the host's single user machine
+        const host = hostOf(r.host).toLowerCase();
+        const same = ms.filter((m) => m.target !== undefined && hostOf(m.target).toLowerCase() === host);
+        if (same.length === 1 && same[0] !== undefined) id = same[0].id;
+      }
+      if (id === machineId) out.push(r.path);
     }
     return out;
   }
