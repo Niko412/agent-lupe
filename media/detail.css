@@ -1,0 +1,267 @@
+/* The session detail tab, as the approved mock draws it, with VS Code theme colours in place of the mock's fixed dark
+   ones. The heading and footer stay put; the events scroll between them. */
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--vscode-editor-background);
+  color: var(--vscode-editor-foreground, var(--vscode-foreground));
+  font-family: var(--vscode-font-family);
+  font-size: 13px;
+}
+
+button {
+  all: unset;
+  box-sizing: border-box;
+}
+
+/* Heading: folder, branch, state badge; then machine · session · last event · newest first; then the action. */
+.head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 28px 12px;
+  border-bottom: 1px solid var(--vscode-panel-border, var(--vscode-widget-border, transparent));
+}
+
+.head .line1 {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+
+.head .folder {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--vscode-foreground);
+}
+
+.head .branch {
+  font-family: var(--vscode-editor-font-family, monospace);
+  color: var(--vscode-descriptionForeground);
+}
+
+.head .badge {
+  margin-left: auto;
+  flex: none;
+  padding: 2px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  color: var(--vscode-editor-background);
+  background: var(--state);
+}
+
+.head .meta {
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.head .action {
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 13px;
+  color: var(--action);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Events, newest first: time, kind chip, text with output and its toggle, result mark. */
+.events {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px 28px 16px;
+}
+
+.event {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 9px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
+}
+
+.event .time {
+  flex: none;
+  width: 62px;
+  padding-top: 1px;
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.event .chips {
+  flex: none;
+  width: 52px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.chip {
+  display: block;
+  text-align: center;
+  border-radius: 3px;
+  font-size: 11px;
+  padding: 1px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--chip-fg);
+  background: var(--chip-bg);
+}
+
+.chip.k-tool {
+  --chip-fg: var(--vscode-symbolIcon-variableForeground, var(--vscode-textLink-foreground));
+  --chip-bg: color-mix(in srgb, var(--vscode-charts-blue) 22%, var(--vscode-editor-background));
+}
+
+.chip.k-said {
+  --chip-fg: var(--vscode-foreground);
+  --chip-bg: color-mix(in srgb, var(--vscode-foreground) 14%, var(--vscode-editor-background));
+}
+
+.chip.k-you {
+  --chip-fg: var(--vscode-foreground);
+  --chip-bg: color-mix(in srgb, var(--vscode-charts-purple) 30%, var(--vscode-editor-background));
+}
+
+.chip.k-agent {
+  --chip-fg: var(--vscode-descriptionForeground);
+  --chip-bg: transparent;
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 30%, transparent);
+  padding: 0;
+}
+
+.event .body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.text {
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.text.k-tool {
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 12.5px;
+  color: var(--vscode-symbolIcon-variableForeground, var(--vscode-textLink-foreground));
+}
+
+.text.k-said,
+.text.k-you {
+  font-size: 13.5px;
+  color: var(--vscode-foreground);
+}
+
+.out {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 12%, transparent);
+  background: var(--vscode-textCodeBlock-background, color-mix(in srgb, var(--vscode-foreground) 5%, var(--vscode-editor-background)));
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 12px;
+  line-height: 1.45;
+  color: color-mix(in srgb, var(--vscode-foreground) 85%, transparent);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.out code {
+  font-family: inherit;
+}
+
+/* Show the whole reply / Show all N lines of output / Show less: buttons that look like links. */
+.more {
+  cursor: pointer;
+  font-size: 12px;
+  padding: 2px 0;
+  color: var(--vscode-textLink-foreground);
+}
+
+.more:hover {
+  color: var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground));
+  text-decoration: underline;
+}
+
+.more:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+
+.event .note {
+  flex: none;
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.note.n-ok {
+  color: var(--vscode-charts-green);
+}
+
+.note.n-failed {
+  color: var(--vscode-errorForeground);
+}
+
+.note.n-running {
+  color: var(--vscode-charts-green);
+}
+
+.note.n-noresult {
+  color: var(--vscode-charts-yellow);
+}
+
+.footer {
+  flex: none;
+  padding: 8px 28px;
+  font-size: 11.5px;
+  color: var(--vscode-descriptionForeground);
+  border-top: 1px solid var(--vscode-panel-border, var(--vscode-widget-border, transparent));
+}
+
+/* State colours: the badge takes --state, the action line --action (as in the sidebar). */
+.st-waiting {
+  --state: var(--vscode-charts-orange);
+  --action: var(--vscode-charts-orange);
+}
+
+.st-running {
+  --state: var(--vscode-charts-green);
+  --action: var(--vscode-symbolIcon-variableForeground, var(--vscode-textLink-foreground));
+}
+
+.st-busy {
+  --state: var(--vscode-charts-green);
+  --action: var(--vscode-descriptionForeground);
+}
+
+.st-noresult {
+  --state: var(--vscode-charts-yellow);
+  --action: var(--vscode-charts-yellow);
+}
+
+.st-idle,
+.st-other {
+  --state: var(--vscode-disabledForeground, var(--vscode-descriptionForeground));
+  --action: var(--vscode-descriptionForeground);
+}
+
+.st-format {
+  --state: var(--vscode-charts-red);
+  --action: var(--vscode-errorForeground);
+}

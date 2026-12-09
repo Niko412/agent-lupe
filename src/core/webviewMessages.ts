@@ -56,3 +56,11 @@ export function sidebarCommand(m: Exclude<SidebarMessage, { type: 'ready' }>): [
       return ['agentLupe.remove', { machineId: m.machineId, path: m.path }];
   }
 }
+
+/** The detail page only asks for its view: it shows a session and changes nothing. */
+export type DetailMessage = { type: 'ready' };
+
+export function validateDetailMessage(m: unknown): DetailMessage | null {
+  if (typeof m !== 'object' || m === null || Array.isArray(m)) return null;
+  return (m as Record<string, unknown>)['type'] === 'ready' ? { type: 'ready' } : null;
+}

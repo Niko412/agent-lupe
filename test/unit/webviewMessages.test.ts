@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sidebarCommand, validateSidebarMessage } from '../../src/core/webviewMessages.ts';
+import { sidebarCommand, validateDetailMessage, validateSidebarMessage } from '../../src/core/webviewMessages.ts';
 
 test('accepts open with a key', () => {
   assert.deepEqual(validateSidebarMessage({ type: 'open', key: 'local|s1' }), { type: 'open', key: 'local|s1' });
@@ -78,4 +78,12 @@ test('each message runs the command its row menu runs, with the same argument', 
   assert.deepEqual(sidebarCommand({ type: 'watch', ...p }), ['agentLupe.watch', p]);
   assert.deepEqual(sidebarCommand({ type: 'unwatch', ...p }), ['agentLupe.unwatch', p]);
   assert.deepEqual(sidebarCommand({ type: 'removeProject', ...p }), ['agentLupe.remove', p]);
+});
+
+test('the detail page may send only ready', () => {
+  assert.deepEqual(validateDetailMessage({ type: 'ready' }), { type: 'ready' });
+  assert.deepEqual(validateDetailMessage({ type: 'ready', extra: '<b>' }), { type: 'ready' });
+  for (const m of [null, undefined, 'ready', ['ready'], {}, { type: 'open', key: 'local|s1' }, { type: 'connect', machineId: 'local' }, { type: 7 }]) {
+    assert.equal(validateDetailMessage(m), null, JSON.stringify(m));
+  }
 });

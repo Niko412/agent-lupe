@@ -10,6 +10,7 @@ import { LocalSource } from '../node/local.ts';
 import type { SourceEvents } from '../node/local.ts';
 import { SshSource } from '../node/ssh.ts';
 import { buildCollector } from '../node/collector.ts';
+import { DetailPanels } from './detail.ts';
 import { SessionHub } from './hub.ts';
 import { SIDEBAR_VIEW_ID, SidebarProvider } from './sidebar.ts';
 import type { Settings, SourceHandle } from './hub.ts';
@@ -281,6 +282,7 @@ export function activate(context: vscode.ExtensionContext): { hub: SessionHub } 
     return Array.isArray(cur) ? cur : [];
   };
 
+  const details = new DetailPanels(context.extensionUri, h);
   context.subscriptions.push(
     bar,
     h.onDidChange(paint),
@@ -360,11 +362,12 @@ export function activate(context: vscode.ExtensionContext): { hub: SessionHub } 
       await vscode.workspace.getConfiguration('agentLupe').update('hosts', keep, vscode.ConfigurationTarget.Global);
     }),
     vscode.window.registerWebviewViewProvider(SIDEBAR_VIEW_ID, new SidebarProvider(context.extensionUri, h)),
-    // Opens a session's detail tab (task 11). Until then it returns the session's view, so Open has its target.
+    details,
+    // Opens a session's detail tab, or focuses it if open; false when the hub knows no such session.
     // The key comes as a string (the sidebar, a notification) or in a session row's menu context, as `{ key }`.
     vscode.commands.registerCommand('agentLupe.openSession', (arg?: unknown) => {
       const key = typeof arg === 'string' ? arg : (arg as { key?: unknown } | null | undefined)?.key;
-      return typeof key === 'string' ? h.detail(key) : undefined;
+      return typeof key === 'string' ? details.open(key) : false;
     }),
     vscode.commands.registerCommand('agentLupe.openSettings', () =>
       vscode.commands.executeCommand('workbench.action.openSettings', '@ext:NikolayChernuha.agent-lupe'),

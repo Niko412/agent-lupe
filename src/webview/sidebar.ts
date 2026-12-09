@@ -5,7 +5,8 @@ import type { MachineView, SidebarView } from '../extension/hub.ts';
 import type { SessionRow } from '../core/viewModel.ts';
 import type { SidebarMessage } from '../core/webviewMessages.ts';
 import { el, svg } from './dom.ts';
-import { sameView, viewKey } from './viewKey.ts';
+import { stateClass } from './stateClass.ts';
+import { redrawer } from './viewKey.ts';
 
 interface VsCodeApi {
   postMessage(m: unknown): void;
@@ -31,34 +32,14 @@ function loadState(): UiState {
 
 let ui = loadState();
 let view: SidebarView | undefined;
-/** The last view drawn, as viewKey gives it: an equal re-post is not drawn again. */
-let drawn: string | undefined;
+/** Draws a posted view unless it equals the last one drawn. */
+const draw = redrawer();
 
 const post = (m: SidebarMessage): void => vscode.postMessage(m);
 const save = (): void => vscode.setState(ui);
 /** Context keys for VS Code's row menus (`contributes.menus["webview/context"]`); always built with JSON.stringify. */
 const context = (o: Record<string, string | boolean>): string =>
   JSON.stringify({ ...o, preventDefaultContextMenuItems: true });
-
-/** A CSS class for each state; an unknown status-file value is shown as it is, in the neutral colour. */
-function stateClass(state: string): string {
-  switch (state) {
-    case 'waiting for you':
-      return 'st-waiting';
-    case 'running':
-      return 'st-running';
-    case 'busy':
-      return 'st-busy';
-    case 'no result':
-      return 'st-noresult';
-    case 'idle':
-      return 'st-idle';
-    case 'format not recognised':
-      return 'st-format';
-    default:
-      return 'st-other';
-  }
-}
 
 const chevron = (): SVGElement =>
   svg(
@@ -208,10 +189,11 @@ document.body.setAttribute('data-vscode-context', context({}));
 window.addEventListener('message', (e: MessageEvent<unknown>) => {
   const m = e.data as { type?: unknown; view?: unknown } | null;
   if (m === null || typeof m !== 'object' || m.type !== 'view' || typeof m.view !== 'object' || m.view === null) return;
-  if (sameView(drawn, m.view)) return;
-  drawn = viewKey(m.view);
-  view = m.view as SidebarView;
-  render();
+  const next = m.view as SidebarView;
+  draw(next, () => {
+    view = next;
+    render();
+  });
 });
 
 post({ type: 'ready' });
