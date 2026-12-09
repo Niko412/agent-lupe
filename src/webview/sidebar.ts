@@ -5,6 +5,7 @@ import type { MachineView, SidebarView } from '../extension/hub.ts';
 import type { SessionRow } from '../core/viewModel.ts';
 import type { SidebarMessage } from '../core/webviewMessages.ts';
 import { el, svg } from './dom.ts';
+import { sameView, viewKey } from './viewKey.ts';
 
 interface VsCodeApi {
   postMessage(m: unknown): void;
@@ -30,6 +31,8 @@ function loadState(): UiState {
 
 let ui = loadState();
 let view: SidebarView | undefined;
+/** The last view drawn, as viewKey gives it: an equal re-post is not drawn again. */
+let drawn: string | undefined;
 
 const post = (m: SidebarMessage): void => vscode.postMessage(m);
 const save = (): void => vscode.setState(ui);
@@ -205,6 +208,8 @@ document.body.setAttribute('data-vscode-context', context({}));
 window.addEventListener('message', (e: MessageEvent<unknown>) => {
   const m = e.data as { type?: unknown; view?: unknown } | null;
   if (m === null || typeof m !== 'object' || m.type !== 'view' || typeof m.view !== 'object' || m.view === null) return;
+  if (sameView(drawn, m.view)) return;
+  drawn = viewKey(m.view);
   view = m.view as SidebarView;
   render();
 });
