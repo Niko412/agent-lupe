@@ -50,10 +50,9 @@ interface UiState {
 const FOOTER =
   'Read-only. Parses ~/.claude/projects/*.jsonl on this PC, and on each SSH host in your settings every 3 s. No AI calls, nothing written.';
 
-/** The chip and text style of an event: a tool call always carries a result mark, a reply or prompt never does. */
+/** The chip and text style of an event. */
 function kindClass(e: DetailEvent): string {
-  if (e.noteKind !== '') return 'k-tool';
-  return e.label === 'you' ? 'k-you' : 'k-said';
+  return e.kind === 'tool' ? 'k-tool' : e.kind === 'you' ? 'k-you' : 'k-said';
 }
 
 function noteClass(e: DetailEvent): string {
@@ -66,6 +65,8 @@ function noteClass(e: DetailEvent): string {
       return 'n-running';
     case 'no result':
       return 'n-noresult';
+    case 'needs approval':
+      return 'n-approval';
     default:
       return '';
   }

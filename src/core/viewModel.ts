@@ -20,13 +20,14 @@ export interface SessionRow {
 
 export interface DetailEvent {
   id: string;
+  kind: SessionEvent['kind'];
   time: string;
   label: string;
   text: string;
   output?: string;
   outputLines: number;
   note: string;
-  noteKind: 'ok' | 'failed' | 'running' | 'no result' | '';
+  noteKind: NoteKind;
   agent?: string;
 }
 
@@ -88,29 +89,35 @@ export function buildRow(i: ViewInput, now: number, o: StateOptions): SessionRow
   return build(i, now, o).row;
 }
 
-function detailEvent(e: SessionEvent, now: number, o: StateOptions): DetailEvent {
+export type NoteKind = 'ok' | 'failed' | 'running' | 'no result' | 'needs approval' | '';
+
+/**
+ * A tool call's result mark, as the mock draws it: a finished call shows `ok` or `failed`; only the newest pending
+ * call is marked, by the session's state (`needs approval` while it waits for you, `no result yet` while it has no
+ * result, else `running`); older pending calls, replies and prompts show nothing.
+ */
+export function resultMark(e: SessionEvent, newestPending: boolean, state: SessionState): { note: string; noteKind: NoteKind } {
+  if (e.kind !== 'tool') return { note: '', noteKind: '' };
+  if (e.result !== undefined) return e.result.ok ? { note: 'ok', noteKind: 'ok' } : { note: 'failed', noteKind: 'failed' };
+  if (!newestPending) return { note: '', noteKind: '' };
+  if (state === 'waiting for you') return { note: 'needs approval', noteKind: 'needs approval' };
+  if (state === 'no result') return { note: 'no result yet', noteKind: 'no result' };
+  return { note: 'running', noteKind: 'running' };
+}
+
+function detailEvent(e: SessionEvent, newestPending: boolean, state: SessionState): DetailEvent {
   const d: DetailEvent = {
     id: e.id,
+    kind: e.kind,
     time: clock(e.at),
     label: e.kind === 'tool' ? (e.tool ?? 'tool') : e.kind,
     text: e.text,
     outputLines: 0,
-    note: '',
-    noteKind: '',
+    ...resultMark(e, newestPending, state),
   };
-  if (e.kind === 'tool') {
-    if (e.result !== undefined) {
-      d.output = e.result.output;
-      d.outputLines = e.result.output === '' ? 0 : e.result.output.replace(/\n$/, '').split('\n').length;
-      d.note = e.result.ok ? 'ok' : 'failed';
-      d.noteKind = e.result.ok ? 'ok' : 'failed';
-    } else if (now - e.at >= o.noResultMs) {
-      d.note = `no result for ${formatAge(now - e.at)}`;
-      d.noteKind = 'no result';
-    } else {
-      d.note = 'running';
-      d.noteKind = 'running';
-    }
+  if (e.kind === 'tool' && e.result !== undefined) {
+    d.output = e.result.output;
+    d.outputLines = e.result.output === '' ? 0 : e.result.output.replace(/\n$/, '').split('\n').length;
   }
   if (e.agent !== undefined) d.agent = e.agent;
   return d;
@@ -118,12 +125,14 @@ function detailEvent(e: SessionEvent, now: number, o: StateOptions): DetailEvent
 
 export function buildDetail(i: ViewInput, now: number, o: StateOptions): DetailView {
   const { row, actionLong } = build(i, now, o);
+  const newestFirst = i.model.events().reverse();
+  const newestPending = newestFirst.find((e) => e.kind === 'tool' && e.result === undefined);
   return {
     ...row,
     actionLong,
     sid: i.sessionId,
     host: i.host,
-    events: i.model.events().reverse().map((e) => detailEvent(e, now, o)),
+    events: newestFirst.map((e) => detailEvent(e, e === newestPending, row.state)),
   };
 }
 
@@ -144,5 +153,18 @@ function counts(rows: SessionRow[]): { busy: number; waiting: number; noResult: 
     busy: n((r) => r.state === 'running' || r.state === 'busy'),
     waiting: n((r) => r.state === 'waiting for you'),
     noResult: n((r) => r.state === 'no result'),
+  };
+}
+
+
+/**
+ * What a detail tab shows: the hub's current view of its session, else the last one it had. A tab whose session has
+ * left the hub (its machine disconnected) keeps its content when it is hidden and its page is rebuilt.
+ */
+export function keepLastDetail(): (fresh: DetailView | undefined) => DetailView | undefined {
+  let last: DetailView | undefined;
+  return (fresh) => {
+    if (fresh !== undefined) last = fresh;
+    return last;
   };
 }

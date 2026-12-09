@@ -3,6 +3,7 @@
 // every hub change (and every few seconds while visible, so ages move); the page only ever asks for that view.
 
 import * as vscode from 'vscode';
+import { keepLastDetail } from '../core/viewModel.ts';
 import type { DetailView } from '../core/viewModel.ts';
 import { validateDetailMessage } from '../core/webviewMessages.ts';
 import type { SessionHub } from './hub.ts';
@@ -50,11 +51,14 @@ export class DetailPanels implements vscode.Disposable {
       title: titleOf(first),
     });
 
+    // A session the hub no longer reports (its machine disconnected) keeps the last view it had, posted again
+    // whenever the page is rebuilt (a hidden tab's page is discarded).
+    const current = keepLastDetail();
+    current(first);
     let ready = false;
     const push = (): void => {
       if (!ready || !panel.visible) return;
-      // A session the hub no longer reports (its machine disconnected) keeps the last view it had.
-      const view = this.hub.detail(key);
+      const view = current(this.hub.detail(key));
       if (view === undefined) return;
       const title = titleOf(view);
       if (panel.title !== title) panel.title = title;
