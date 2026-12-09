@@ -17,7 +17,7 @@ test('entering waiting alerts once', () => {
   assert.deepEqual(t.update([row('a', 'busy')], 'waiting'), []);
   const out = t.update([row('a', 'waiting for you', { title: 'Release', machine: 'ubuntu-ci-2' })], 'waiting');
   assert.deepEqual(out, [
-    { keys: ['a'], message: 'Agent Lupe: Release on ubuntu-ci-2 is waiting for you', detail: 'Bash · npm publish' },
+    { keys: ['a'], message: 'Agent Lupe: Release on ubuntu-ci-2 is waiting for you · Bash · npm publish', detail: 'Bash · npm publish' },
   ]);
 });
 
@@ -65,7 +65,7 @@ test('no result alerts only in waitingAndNoResult', () => {
   loud.update([row('a', 'running')], 'waitingAndNoResult');
   const out = loud.update([row('a', 'no result', { title: 'Build', age: '30s' })], 'waitingAndNoResult');
   assert.equal(out.length, 1);
-  assert.equal(out[0]!.message, 'Agent Lupe: Build on this PC has had no result for 30s');
+  assert.equal(out[0]!.message, 'Agent Lupe: Build on this PC has had no result for 30s · Bash · npm publish');
   assert.equal(loud.update([row('a', 'waiting for you')], 'waitingAndNoResult').length, 1);
 });
 
@@ -86,4 +86,10 @@ test('unwatched or disconnected sessions never alert', () => {
   assert.deepEqual(t.update([row('b', 'idle')], 'waiting'), []);
   // when it is passed again (watched or connected again) and is waiting, it is announced once more
   assert.equal(t.update([row('a', 'waiting for you'), row('b', 'idle')], 'waiting').length, 1);
+});
+
+test('a session with no pending action has no action in its message', () => {
+  const t = new AlertTracker();
+  const out = t.update([row('a', 'waiting for you', { title: 'Release', action: '' })], 'waiting');
+  assert.equal(out[0]!.message, 'Agent Lupe: Release on this PC is waiting for you');
 });

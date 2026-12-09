@@ -69,11 +69,26 @@
         "agentLupe.hosts": {
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "object",
+            "required": [
+              "target"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "target": {
+                "type": "string",
+                "pattern": "^(?!-)[A-Za-z0-9._@:\\[\\]-]+$",
+                "description": "Passed to ssh as one argument: an alias, a host or user@host. Must not start with -."
+              },
+              "label": {
+                "type": "string",
+                "description": "The name shown in the sidebar; the host by default."
+              }
+            }
           },
           "default": [],
           "scope": "application",
-          "description": "SSH hosts to watch in addition to the ones found in your SSH config and recent Remote-SSH folders."
+          "description": "SSH machines added by hand, in addition to the ones found in your SSH config and recent Remote-SSH folders. Each is { \"target\": \"ci@ubuntu-ci-2\", \"label\": \"ubuntu-ci-2\" }; label is optional."
         },
         "agentLupe.sshPath": {
           "type": "string",

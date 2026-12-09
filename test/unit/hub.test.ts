@@ -260,3 +260,45 @@ test('a session entering waiting for you raises one alert', async () => {
   ]);
   hub.dispose();
 });
+
+test('unwatching another project does not announce a session that is still waiting', async () => {
+  const { hub, registry, live, alerts } = setup();
+  const waitingStatus = { pid: 7, sessionId: 's1', cwd: '/repo/a', name: 'Release', status: 'waiting', alive: true };
+  const feed = (ev: SourceEvents): void => {
+    ev.state({ kind: 'connected' });
+    ev.status(waitingStatus);
+    ev.line(log('-repo-a', 's1'), said('s1', '/repo/a', NOW - 5_000, 'one', 'a1'));
+    ev.line(log('-repo-b', 's2'), said('s2', '/repo/b', NOW - 5_000, 'two', 'b1'));
+  };
+  feed(live('local').events);
+  await wait(60);
+  assert.equal(alerts.length, 1);
+
+  registry.unwatch('local', '/repo/b');
+  await wait(60);
+  feed(live('local').events); // the restarted source sends the tail and the status again
+  await wait(60);
+  assert.equal(alerts.length, 1);
+  assert.deepEqual(hub.detail('local|s1')?.events.map((e) => e.text), ['one']);
+
+  // a real leave and re-enter is still announced
+  live('local').events.status({ ...waitingStatus, status: 'busy' });
+  await wait(60);
+  live('local').events.status(waitingStatus);
+  await wait(60);
+  assert.equal(alerts.length, 2);
+  hub.dispose();
+});
+
+test('after a restart, a status the new source never reports again is dropped after a minute', () => {
+  const { hub, registry, live, setNow } = setup();
+  live('local').events.status({ pid: 7, sessionId: 'quiet', cwd: '/repo', status: 'idle', alive: true });
+  registry.unwatch('local', '/elsewhere');
+  const keys = (): string[] => hub.sidebar().machines[0]!.projects.flatMap((p) => p.sessions.map((s) => s.key));
+  assert.deepEqual(keys(), ['local|quiet']);
+  setNow(NOW + 59_000);
+  assert.deepEqual(keys(), ['local|quiet']);
+  setNow(NOW + 60_000);
+  assert.deepEqual(keys(), []);
+  hub.dispose();
+});

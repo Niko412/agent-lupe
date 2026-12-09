@@ -229,3 +229,24 @@ test('ai-title does not move lastEventAt', () => {
   assert.equal(m.lastEventAt, 1000);
   assert.equal(m.title, 'T');
 });
+
+test('events are kept in time order whatever order their lines arrive in', () => {
+  const m = model('s-order');
+  m.apply(toolUse('b', 3000));
+  m.apply(toolUse('a', 1000), 'agent-x');
+  m.apply(toolUse('c', 2000));
+  m.apply(toolUse('d', 3000));
+  assert.deepEqual(m.events().map((e) => e.toolUseId), ['a', 'c', 'b', 'd']);
+  assert.equal(m.pendingTool()?.toolUseId, 'd');
+});
+
+test('dropEvents removes the matching events and their tool calls', () => {
+  const m = model('s-drop');
+  m.apply(toolUse('a', 1000));
+  m.apply(toolUse('b', 2000), 'agent-x');
+  m.dropEvents((e) => e.agent === undefined);
+  assert.deepEqual(m.events().map((e) => e.toolUseId), ['b']);
+  m.apply(toolRes('a', 'late'));
+  assert.equal(m.events().length, 1);
+  assert.equal(m.pendingTool(), undefined);
+});

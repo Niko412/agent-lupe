@@ -30,7 +30,7 @@ function sample(): SessionModel {
 
 test('a row carries folder, branch, state, age and action', () => {
   const r = buildRow({ machineId: 'local', host: 'local', sessionId: 's1', model: sample() }, NOW, O);
-  assert.equal(r.key, 'local:s1');
+  assert.equal(r.key, 'local|s1');
   assert.equal(r.folder, 'OrcaScreen');
   assert.equal(r.branch, 'main');
   assert.equal(r.title, 'OrcaScreen');

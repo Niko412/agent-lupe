@@ -28,7 +28,8 @@ function single(r: AlertRow): Alert {
     r.state === WAITING
       ? `Agent Lupe: ${r.title} on ${r.machine} is waiting for you`
       : `Agent Lupe: ${r.title} on ${r.machine} has had no result for ${r.age ?? '30s'}`;
-  return { keys: [r.key], message, detail: r.action };
+  // A non-modal notification never shows `detail`, so the action goes in the message itself (R21).
+  return { keys: [r.key], message: r.action === '' ? message : `${message} · ${r.action}`, detail: r.action };
 }
 
 function combined(rs: AlertRow[]): Alert {

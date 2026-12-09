@@ -59,6 +59,8 @@ export interface HubOptions {
 
 const LIMITS: Limits = { maxEvents: 200, maxOutputBytes: 65_536 };
 const WAITING = 'waiting for you';
+/** After a restart, a status file the new source has not reported again within this long is taken as gone. */
+const UNCONFIRMED_MS = 60_000;
 
 interface Session {
   model: SessionModel;
@@ -74,6 +76,15 @@ interface MachineState {
   offset: number;
   sessions: Map<string, Session>;
   statuses: Map<number, StatusRecord>;
+  /** Which session each log file feeds. */
+  files: Map<string, string>;
+  /** Bumped on each (re)start: events from an older source are ignored. */
+  gen: number;
+  /** Files read before a restart: the new source resends their tails, so their events are rebuilt on arrival. */
+  resend: Set<string>;
+  /** Statuses known before a restart that the new source has not reported yet. */
+  unconfirmed: Set<number>;
+  restartedAt: number;
 }
 
 /** `…/<sid>.jsonl` → the session; `…/<sid>/subagents/agent-<x>.jsonl` → its parent session and the agent's name. */
@@ -119,9 +130,11 @@ export class SessionHub {
     for (const m of this.o.registry.machines()) {
       if (m.connected && (m.kind !== 'local' || showLocal)) wanted.set(m.id, m);
     }
-    for (const [id, st] of this.machines) {
+    for (const [id, st] of [...this.machines]) {
       const m = wanted.get(id);
-      if (m === undefined || this.signatureOf(m) !== st.signature) this.stopMachine(id);
+      if (m === undefined || m.target !== st.machine.target) this.stopMachine(id);
+      else if (this.signatureOf(m) !== st.signature) this.restartMachine(st, m);
+      else st.machine = m;
     }
     for (const [id, m] of wanted) {
       if (!this.machines.has(id)) this.startMachine(m);
@@ -129,9 +142,9 @@ export class SessionHub {
     this.changed();
   }
 
-  /** Restarts every source: each reads its logs again from their tails. */
+  /** Restarts every source: each reads its logs again from their tails, rebuilding what it had read. */
   refresh(): void {
-    for (const id of [...this.machines.keys()]) this.stopMachine(id);
+    for (const st of [...this.machines.values()]) this.restartMachine(st, st.machine);
     this.sync();
   }
 
@@ -180,10 +193,7 @@ export class SessionHub {
     this.prune(st);
     const s = st.sessions.get(sessionId);
     if (s === undefined) return undefined;
-    const i = this.input(st, sessionId, s);
-    const d = buildDetail(i, this.machineNow(st), this.stateOptions());
-    d.key = key;
-    return d;
+    return buildDetail(this.input(st, sessionId, s), this.machineNow(st), this.stateOptions());
   }
 
   onDidChange(fn: () => void): Disposable {
@@ -216,8 +226,36 @@ export class SessionHub {
       offset: 0,
       sessions: new Map(),
       statuses: new Map(),
+      files: new Map(),
+      gen: 0,
+      resend: new Set(),
+      unconfirmed: new Set(),
+      restartedAt: 0,
     };
-    const live = (): boolean => !this.disposed && this.machines.get(m.id) === st;
+    this.machines.set(m.id, st);
+    this.launch(st);
+  }
+
+  /**
+   * A new source for a machine that stays connected (watch / unwatch, a setting, Refresh). What was read is kept,
+   * so rows and the alert memory survive: each resent file's events are rebuilt when its tail arrives, and a status
+   * the new source never reports again is dropped after a minute.
+   */
+  private restartMachine(st: MachineState, m: Machine): void {
+    st.source.stop();
+    st.machine = m;
+    st.signature = this.signatureOf(m);
+    st.conn = { kind: 'connecting' };
+    st.resend = new Set(st.files.keys());
+    st.unconfirmed = new Set(st.statuses.keys());
+    st.restartedAt = this.o.now();
+    this.launch(st);
+    this.changed();
+  }
+
+  private launch(st: MachineState): void {
+    const gen = ++st.gen;
+    const live = (): boolean => !this.disposed && this.machines.get(st.machine.id) === st && st.gen === gen;
     const events: SourceEvents = {
       line: (file, line) => {
         if (live()) this.onLine(st, file, line);
@@ -227,12 +265,15 @@ export class SessionHub {
       },
       status: (rec) => {
         if (!live()) return;
+        st.unconfirmed.delete(rec.pid);
         st.statuses.set(rec.pid, rec);
         if (rec.alive && !st.sessions.has(rec.sessionId)) st.sessions.set(rec.sessionId, this.newSession(rec.sessionId));
         this.changed();
       },
       statusGone: (pid) => {
-        if (live() && st.statuses.delete(pid)) this.changed();
+        if (!live()) return;
+        st.unconfirmed.delete(pid);
+        if (st.statuses.delete(pid)) this.changed();
       },
       clock: (nowMs) => {
         if (!live()) return;
@@ -245,8 +286,7 @@ export class SessionHub {
         this.changed();
       },
     };
-    this.machines.set(m.id, st);
-    st.source = this.o.sourceFactory(m, events);
+    st.source = this.o.sourceFactory(st.machine, events);
     st.source.start();
   }
 
@@ -266,6 +306,8 @@ export class SessionHub {
   private onLine(st: MachineState, file: string, line: string): void {
     const owner = fileOwner(file);
     if (owner === undefined) return;
+    if (st.resend.delete(file)) this.dropFileEvents(st, owner);
+    st.files.set(file, owner.sessionId);
     let s = st.sessions.get(owner.sessionId);
     if (s === undefined) {
       s = this.newSession(owner.sessionId);
@@ -281,8 +323,13 @@ export class SessionHub {
   private onReset(st: MachineState, file: string): void {
     const owner = fileOwner(file);
     if (owner === undefined) return;
-    st.sessions.get(owner.sessionId)?.model.dropEvents((e) => e.agent === owner.agent);
+    st.resend.delete(file);
+    this.dropFileEvents(st, owner);
     this.changed();
+  }
+
+  private dropFileEvents(st: MachineState, owner: { sessionId: string; agent?: string }): void {
+    st.sessions.get(owner.sessionId)?.model.dropEvents((e) => e.agent === owner.agent);
   }
 
   // ---- views ----
@@ -308,11 +355,23 @@ export class SessionHub {
 
   /** Drops sessions with no event in the window and no live status file. */
   private prune(st: MachineState): void {
+    if (st.unconfirmed.size > 0 && this.o.now() - st.restartedAt >= UNCONFIRMED_MS) {
+      for (const pid of st.unconfirmed) st.statuses.delete(pid);
+      st.unconfirmed.clear();
+    }
     const cutoff = this.machineNow(st) - this.o.settings().windowMinutes * 60_000;
+    let dropped = false;
     for (const [sid, s] of st.sessions) {
       if (s.model.lastEventAt >= cutoff) continue;
       if (this.liveStatus(st, sid)?.alive === true) continue;
       st.sessions.delete(sid);
+      dropped = true;
+    }
+    if (!dropped) return;
+    for (const [file, sid] of st.files) {
+      if (st.sessions.has(sid)) continue;
+      st.files.delete(file);
+      st.resend.delete(file);
     }
   }
 
@@ -329,9 +388,7 @@ export class SessionHub {
   }
 
   private row(i: ViewInput, st: MachineState): SessionRow {
-    const r = buildRow(i, this.machineNow(st), this.stateOptions());
-    r.key = `${i.machineId}|${i.sessionId}`;
-    return r;
+    return buildRow(i, this.machineNow(st), this.stateOptions());
   }
 
   private note(m: Machine, st: MachineState): { note: string; noteKind: 'ok' | 'error' } {

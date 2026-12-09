@@ -68,7 +68,7 @@ function build(i: ViewInput, now: number, o: StateOptions): { row: SessionRow; a
     }
   }
   const row: SessionRow = {
-    key: `${i.machineId}:${i.sessionId}`,
+    key: `${i.machineId}|${i.sessionId}`,
     machineId: i.machineId,
     folder,
     branch: i.model.branch ?? '',

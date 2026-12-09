@@ -157,7 +157,7 @@ interface HostEntry {
 const entryTarget = (x: unknown): string =>
   typeof x === 'string' ? x.trim() : typeof (x as HostEntry | null)?.target === 'string' ? (x as HostEntry).target.trim() : '';
 
-/** `agentLupe.hosts`: plain targets, or `{ target, label }` as the spec writes them. */
+/** `agentLupe.hosts`: `{ target, label? }` as declared; plain target strings are still read. */
 function addedHosts(): HostEntry[] {
   const raw = vscode.workspace.getConfiguration('agentLupe').get<unknown>('hosts');
   const out: HostEntry[] = [];
@@ -309,7 +309,7 @@ export function activate(context: vscode.ExtensionContext): { hub: SessionHub } 
       if (list.some((x) => entryTarget(x) === target)) return;
       await vscode.workspace
         .getConfiguration('agentLupe')
-        .update('hosts', [...list, target], vscode.ConfigurationTarget.Global);
+        .update('hosts', [...list, { target }], vscode.ConfigurationTarget.Global);
     }),
     vscode.commands.registerCommand('agentLupe.addProject', async (arg?: unknown) => {
       const id = machineArg(arg);
