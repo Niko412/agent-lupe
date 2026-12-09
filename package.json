@@ -107,8 +107,110 @@
           "default": true,
           "scope": "application",
           "description": "Show the sessions on this machine."
+        },
+        "agentLupe.notify": {
+          "type": "string",
+          "enum": [
+            "waiting",
+            "waitingAndNoResult",
+            "off"
+          ],
+          "enumDescriptions": [
+            "Notify when a session starts waiting for you.",
+            "Notify when a session starts waiting for you, and when a tool call has had no result for the no-result time.",
+            "Never notify."
+          ],
+          "default": "waiting",
+          "scope": "application",
+          "description": "When to raise a notification about a session that needs you."
         }
       }
+    },
+    "commands": [
+      {
+        "command": "agentLupe.refresh",
+        "title": "Refresh",
+        "category": "Agent Lupe",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "agentLupe.addMachine",
+        "title": "Add machine…",
+        "category": "Agent Lupe",
+        "icon": "$(add)"
+      },
+      {
+        "command": "agentLupe.addProject",
+        "title": "Add project…",
+        "category": "Agent Lupe",
+        "icon": "$(new-folder)"
+      },
+      {
+        "command": "agentLupe.connect",
+        "title": "Connect",
+        "category": "Agent Lupe"
+      },
+      {
+        "command": "agentLupe.disconnect",
+        "title": "Disconnect",
+        "category": "Agent Lupe"
+      },
+      {
+        "command": "agentLupe.watch",
+        "title": "Watch",
+        "category": "Agent Lupe"
+      },
+      {
+        "command": "agentLupe.unwatch",
+        "title": "Unwatch",
+        "category": "Agent Lupe"
+      },
+      {
+        "command": "agentLupe.remove",
+        "title": "Remove",
+        "category": "Agent Lupe"
+      },
+      {
+        "command": "agentLupe.openSession",
+        "title": "Open session",
+        "category": "Agent Lupe"
+      },
+      {
+        "command": "agentLupe.openSettings",
+        "title": "Settings",
+        "category": "Agent Lupe",
+        "icon": "$(settings-gear)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "agentLupe.addMachine",
+          "when": "view == agentLupe.sidebar",
+          "group": "navigation@1"
+        },
+        {
+          "command": "agentLupe.addProject",
+          "when": "view == agentLupe.sidebar",
+          "group": "navigation@2"
+        },
+        {
+          "command": "agentLupe.refresh",
+          "when": "view == agentLupe.sidebar",
+          "group": "navigation@3"
+        },
+        {
+          "command": "agentLupe.openSettings",
+          "when": "view == agentLupe.sidebar",
+          "group": "navigation@4"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "agentLupe.openSession",
+          "when": "false"
+        }
+      ]
     }
   },
   "scripts": {

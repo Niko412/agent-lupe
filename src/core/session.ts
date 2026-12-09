@@ -134,13 +134,25 @@ export class SessionModel {
     });
   }
 
+  /** Drops the events one log file gave, before that file's tail is read again (a reset), so none is counted twice. */
+  dropEvents(pred: (e: SessionEvent) => boolean): void {
+    this.list = this.list.filter((e) => {
+      if (!pred(e)) return true;
+      if (e.toolUseId !== undefined) this.byToolUse.delete(e.toolUseId);
+      return false;
+    });
+  }
+
   private cutText(t: string): string {
     return cut(t, this.limits.maxOutputBytes).text;
   }
 
   private push(ev: SessionEvent, agent?: string): void {
     if (agent !== undefined) ev.agent = agent;
-    this.list.push(ev);
+    // Kept in time order: a subagent's log and a re-read (reset) log arrive after lines that are newer.
+    let i = this.list.length;
+    while (i > 0 && this.list[i - 1]!.at > ev.at) i--;
+    this.list.splice(i, 0, ev);
     while (this.list.length > this.limits.maxEvents) {
       const old = this.list.shift()!;
       if (old.toolUseId !== undefined) this.byToolUse.delete(old.toolUseId);
