@@ -69,6 +69,8 @@ export class SshSource {
   private os: RemoteOs;
   /** Files seen by an earlier connection: a new connection resends their tails, so the consumer must rebuild them. */
   private readonly seenFiles = new Set<string>();
+  /** Pids whose status was emitted on any connection: one the new connection does not report has ended meanwhile. */
+  private readonly knownPids = new Set<number>();
 
   constructor(o: SshSourceOptions) {
     this.o = o;
@@ -116,16 +118,26 @@ export class SshSource {
     const files = new Map<string, FileState>();
     const statuses = new Map<number, string>();
     let hello = false;
+    let firstEnd = true;
+    const reported = new Set<number>();
     let ended = false;
     let stderr = '';
     let lastErr = '';
-    const child = this.spawnFn(this.o.sshPath, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+    let child: child_process.ChildProcess;
+    try {
+      child = this.spawnFn(this.o.sshPath, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+    } catch (e) {
+      this.retryLater(classifySshError((e as Error).message, this.o.target));
+      return;
+    }
     this.child = child;
 
     const live = (): boolean => !this.stopped && this.child === child;
 
     const onFrame = (f: Frame): void => {
       this.attempt = 0;
+      // Only what ssh prints after the last frame can explain why the connection ended.
+      stderr = '';
       switch (f.type) {
         case 'HELLO':
           this.os = f.os;
@@ -164,6 +176,8 @@ export class SshSource {
           break;
         }
         case 'STATUS': {
+          reported.add(f.pid);
+          this.knownPids.add(f.pid);
           const key = `${f.alive ? 1 : 0}${f.json}`;
           if (statuses.get(f.pid) === key) break;
           const rec = parseStatusFile(`${f.pid}.json`, f.json, f.alive);
@@ -174,13 +188,23 @@ export class SshSource {
         }
         case 'GONE':
           statuses.delete(f.pid);
+          this.knownPids.delete(f.pid);
           ev.statusGone(f.pid);
           break;
         case 'ERR':
           lastErr = f.message;
           break;
-        case 'FILE':
         case 'END':
+          if (firstEnd) {
+            firstEnd = false;
+            for (const pid of [...this.knownPids]) {
+              if (reported.has(pid)) continue;
+              this.knownPids.delete(pid);
+              ev.statusGone(pid);
+            }
+          }
+          break;
+        case 'FILE':
           break;
       }
     };
@@ -210,15 +234,7 @@ export class SshSource {
         this.connect();
         return;
       }
-      const reason = classifySshError(stderr !== '' ? stderr : lastErr, this.o.target);
-      const ms = this.backoff[Math.min(this.attempt, this.backoff.length - 1)] ?? 30000;
-      this.attempt++;
-      ev.state({ kind: 'unreachable', reason, retryInSec: Math.round(ms / 1000) });
-      this.timer = setTimeout(() => {
-        this.timer = undefined;
-        this.connect();
-      }, ms);
-      this.timer.unref?.();
+      this.retryLater(classifySshError(stderr !== '' ? stderr : lastErr, this.o.target));
     };
     child.on('error', (e: Error) => {
       if (stderr === '') stderr = e.message;
@@ -229,5 +245,16 @@ export class SshSource {
     // The script goes in on stdin, which stays open for the life of the connection: PowerShell's `-Command -`
     // and `sh -s` keep reading it, and closing it would look like a dropped connection.
     child.stdin?.write(this.o.collector(os));
+  }
+
+  private retryLater(reason: string): void {
+    const ms = this.backoff[Math.min(this.attempt, this.backoff.length - 1)] ?? 30000;
+    this.attempt++;
+    this.o.events.state({ kind: 'unreachable', reason, retryInSec: Math.round(ms / 1000) });
+    this.timer = setTimeout(() => {
+      this.timer = undefined;
+      this.connect();
+    }, ms);
+    this.timer.unref?.();
   }
 }

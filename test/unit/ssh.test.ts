@@ -345,3 +345,93 @@ test('falls back to powershell when sh is missing', { skip: !windows && 'a Windo
     s.stop();
   }
 });
+
+function inertSource(rec: ReturnType<typeof recorder>): { s: SshSource; kids: Array<ReturnType<typeof inertChild>> } {
+  const kids: Array<ReturnType<typeof inertChild>> = [];
+  const spawn = (() => {
+    const c = inertChild();
+    kids.push(c);
+    return c;
+  }) as unknown as typeof realSpawn;
+  return { s: new SshSource({ target: 'h', sshPath: 'ssh', collector, events: rec.events, spawn, backoffMs: [1000] }), kids };
+}
+
+const b64 = (t: string): string => Buffer.from(t).toString('base64');
+const feed = (c: ReturnType<typeof inertChild>, text: string): void =>
+  void (c.stdout as unknown as EventEmitter).emit('data', Buffer.from(text));
+
+test('a status that vanished while the link was down is reported gone by the next connection', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const rec = recorder();
+    const { s, kids } = inertSource(rec);
+    s.start();
+    const body = b64(JSON.stringify({ sessionId: 'a', cwd: '/w', status: 'busy' }));
+    const body2 = b64(JSON.stringify({ sessionId: 'b', cwd: '/w', status: 'busy' }));
+    feed(kids[0]!, `HELLO 1 posix\nSTATUS 11 1 ${body}\nSTATUS 12 1 ${body2}\nEND\n`);
+    kids[0]!.finish(255, 'ssh: connection reset');
+    mock.timers.tick(1000);
+    feed(kids[1]!, `HELLO 1 posix\nSTATUS 12 1 ${body2}\nEND\n`);
+    const gone = rec.log.filter((e) => e.t === 'gone');
+    assert.deepEqual(gone.map((e) => (e.t === 'gone' ? e.pid : -1)), [11]);
+    feed(kids[1]!, 'END\n');
+    assert.equal(rec.log.filter((e) => e.t === 'gone').length, 1);
+    s.stop();
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('after a reconnect a resent file is reset first and no line is duplicated', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const rec = recorder();
+    const { s, kids } = inertSource(rec);
+    s.start();
+    const data = (off: number, text: string): string => `DATA ${b64('/f.jsonl')} ${off} ${b64(text)}\n`;
+    feed(kids[0]!, `HELLO 1 posix\n${data(0, 'one\ntwo\n')}`);
+    kids[0]!.finish(255, 'ssh: connection reset');
+    mock.timers.tick(1000);
+    feed(kids[1]!, `HELLO 1 posix\n${data(0, 'one\ntwo\nthree\n')}`);
+    const trace = rec.log.filter((e) => e.t === 'line' || e.t === 'reset').map((e) => (e.t === 'line' ? e.line : 'RESET'));
+    assert.deepEqual(trace, ['one', 'two', 'RESET', 'one', 'two', 'three']);
+    s.stop();
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('old stderr does not decide the reason after a long connection', () => {
+  const rec = recorder();
+  const { s, kids } = inertSource(rec);
+  s.start();
+  (kids[0]!.stderr as unknown as EventEmitter).emit('data', Buffer.from('Permission denied (old noise)\n'));
+  feed(kids[0]!, 'HELLO 1 posix\nCLOCK 1\n');
+  kids[0]!.finish(255, 'client_loop: send disconnect: Broken pipe');
+  const u = rec.log.find((e) => e.t === 'state' && e.kind === 'unreachable');
+  assert.ok(u?.t === 'state' && u.reason === 'client_loop: send disconnect: Broken pipe');
+  s.stop();
+});
+
+test('a spawn that throws is reported as unreachable and retried', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const rec = recorder();
+    let calls = 0;
+    const spawn = (() => {
+      calls++;
+      throw new Error('spawn EINVAL');
+    }) as unknown as typeof realSpawn;
+    const s = new SshSource({ target: 'h', sshPath: 'ssh.cmd', collector, events: rec.events, spawn });
+    s.start();
+    const u = rec.log.find((e) => e.t === 'state' && e.kind === 'unreachable');
+    assert.ok(u?.t === 'state' && u.reason === 'spawn EINVAL' && u.retryInSec === 5);
+    mock.timers.tick(5000);
+    assert.equal(calls, 2);
+    s.stop();
+    mock.timers.tick(60_000);
+    assert.equal(calls, 2);
+  } finally {
+    mock.timers.reset();
+  }
+});
