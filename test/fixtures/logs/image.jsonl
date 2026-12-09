@@ -1,0 +1,1 @@
+{"type":"user","uuid":"i1","timestamp":"2026-12-09T14:00:00.000Z","sessionId":"s-img","isSidechain":false,"message":{"role":"user","content":[{"type":"text","text":"What is in this picture?"},{"type":"image","source":{"type":"base64","media_type":"image/png","data":"AAAA"}}]}}

@@ -204,3 +204,28 @@ test('toolText gives one line per tool', () => {
   assert.equal(toolText('Bash', null), '');
   assert.equal(toolText('Other', null), 'null');
 });
+
+test('a typed prompt with an image is a you event', () => {
+  const m = model('s-img');
+  for (const r of load('image.jsonl')) m.apply(r);
+  const ev = m.events();
+  assert.equal(ev.length, 1);
+  assert.equal(ev[0]!.kind, 'you');
+  assert.equal(ev[0]!.text, 'What is in this picture?');
+});
+
+test('a sidechain record leaves cwd and branch alone', () => {
+  const m = model('s');
+  m.apply(rec({ role: 'assistant', cwd: '/main', gitBranch: 'main', blocks: [{ type: 'text', text: 'hi' }] }));
+  m.apply(rec({ role: 'assistant', isSidechain: true, cwd: '/other', gitBranch: 'side', blocks: [{ type: 'text', text: 'yo' }] }));
+  assert.equal(m.cwd, '/main');
+  assert.equal(m.branch, 'main');
+});
+
+test('ai-title does not move lastEventAt', () => {
+  const m = model('s');
+  m.apply(rec({ role: 'assistant', at: 1000, blocks: [{ type: 'text', text: 'hi' }] }));
+  m.apply(rec({ type: 'ai-title', at: 9000, aiTitle: 'T' }));
+  assert.equal(m.lastEventAt, 1000);
+  assert.equal(m.title, 'T');
+});

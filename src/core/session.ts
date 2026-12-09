@@ -101,16 +101,18 @@ export class SessionModel {
     const base = rec.uuid ?? String(this.seq);
     this.seq++;
     const idFor = (n: number): string => `${this.sessionId}:${n === 0 ? base : `${base}.${n}`}`;
-    const youOk =
-      rec.role === 'user' && !rec.isMeta && !rec.isCompactSummary && rec.blocks.every((b) => b.type === 'text');
+    if (rec.role === 'user' && !rec.isMeta && !rec.isCompactSummary) {
+      const texts = rec.blocks.flatMap((b) => (b.type === 'text' ? [b.text] : []));
+      const hasResult = rec.blocks.some((b) => b.type === 'tool_result');
+      if (texts.length > 0 && !hasResult && !texts[0]!.startsWith('<')) {
+        this.push({ id: idFor(0), at: rec.at, kind: 'you', text: this.cutText(texts.join(String.fromCharCode(10))) }, agent);
+      }
+    }
 
     rec.blocks.forEach((b, n) => {
       if (b.type === 'text') {
-        if (b.text.trim() === '') return;
-        if (rec.role === 'assistant') {
+        if (rec.role === 'assistant' && b.text.trim() !== '') {
           this.push({ id: idFor(n), at: rec.at, kind: 'said', text: this.cutText(b.text) }, agent);
-        } else if (youOk && !b.text.startsWith('<')) {
-          this.push({ id: idFor(n), at: rec.at, kind: 'you', text: this.cutText(b.text) }, agent);
         }
       } else if (b.type === 'tool_use') {
         const ev: SessionEvent = {
