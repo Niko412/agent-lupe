@@ -105,7 +105,7 @@ export class SessionModel {
       const texts = rec.blocks.flatMap((b) => (b.type === 'text' ? [b.text] : []));
       const hasResult = rec.blocks.some((b) => b.type === 'tool_result');
       if (texts.length > 0 && !hasResult && !texts[0]!.startsWith('<')) {
-        this.push({ id: idFor(0), at: rec.at, kind: 'you', text: this.cutText(texts.join(String.fromCharCode(10))) }, agent);
+        this.push({ id: idFor(0), at: rec.at, kind: 'you', text: this.cutText(texts.join('\n')) }, agent);
       }
     }
 
