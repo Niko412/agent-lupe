@@ -233,3 +233,33 @@ test('writes nothing', async () => {
   assert.deepEqual(snapshot(dir), before);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('a burst of file events makes a bounded number of scans, and a later change is still read', async () => {
+  const dir = tmpConfig();
+  const log = path.join(dir, 'projects', 's', 'a.jsonl');
+  put(log, 'first\n');
+  let scans = 0;
+  const r = recorder();
+  const events: SourceEvents = { ...r.events, clock: () => void scans++ };
+  const src = source(dir, r, { events, pollMs: 1000, minGapMs: 150 });
+  src.start();
+  try {
+    await waitFor(() => r.lines.length === 1);
+    const before = scans;
+    const burstEnd = Date.now() + 450;
+    let n = 0;
+    while (Date.now() < burstEnd) {
+      fs.appendFileSync(log, `burst ${n++}
+`);
+      await new Promise((res) => setTimeout(res, 2));
+    }
+    assert.ok(n > 30, 'the burst wrote many times');
+    const during = scans - before;
+    assert.ok(during <= 6, `scans during the burst: ${during}`);
+    fs.appendFileSync(log, 'later\n');
+    await waitFor(() => r.lines.some((l) => l.line === 'later'));
+  } finally {
+    src.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

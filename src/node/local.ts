@@ -27,6 +27,8 @@ export interface LocalSourceOptions {
   excludeSlugs: () => Set<string>;
   events: SourceEvents;
   pollMs?: number;
+  /** Minimum time between two scans started by file-watch events (default 300 ms); the poll is not throttled. */
+  minGapMs?: number;
   fs?: ReadOnlyFs;
 }
 
@@ -66,6 +68,8 @@ export class LocalSource {
   private watcher: fs.FSWatcher | undefined;
   private running = false;
   private again = false;
+  private lastScanAt = 0;
+  private pending: ReturnType<typeof setTimeout> | undefined;
   private stopped = true;
 
   private readonly o: LocalSourceOptions;
@@ -82,7 +86,7 @@ export class LocalSource {
     this.timer = setInterval(() => void this.tick(), this.o.pollMs ?? 3000);
     this.timer.unref();
     try {
-      this.watcher = fs.watch(this.o.configDir, { recursive: true }, () => void this.tick());
+      this.watcher = fs.watch(this.o.configDir, { recursive: true }, () => this.requestScan());
       this.watcher.on('error', () => undefined);
       this.watcher.unref();
     } catch {
@@ -95,6 +99,8 @@ export class LocalSource {
     this.stopped = true;
     if (this.timer !== undefined) clearInterval(this.timer);
     this.timer = undefined;
+    if (this.pending !== undefined) clearTimeout(this.pending);
+    this.pending = undefined;
     try {
       this.watcher?.close();
     } catch {
@@ -103,23 +109,35 @@ export class LocalSource {
     this.watcher = undefined;
   }
 
-  private async tick(): Promise<void> {
+  /** A watch event asks for a scan; bursts coalesce into one scan per minimum gap. */
+  private requestScan(): void {
     if (this.stopped) return;
     if (this.running) {
       this.again = true;
       return;
     }
+    if (this.pending !== undefined) return;
+    const wait = Math.max(0, this.lastScanAt + (this.o.minGapMs ?? 300) - Date.now());
+    this.pending = setTimeout(() => {
+      this.pending = undefined;
+      void this.tick();
+    }, wait);
+    this.pending.unref();
+  }
+
+  private async tick(): Promise<void> {
+    if (this.stopped || this.running) return;
     this.running = true;
+    this.again = false;
+    this.lastScanAt = Date.now();
     try {
-      do {
-        this.again = false;
-        await this.scan();
-      } while (this.again && !this.stopped);
+      await this.scan();
     } catch {
       // a failed scan is retried at the next poll
     } finally {
       this.running = false;
     }
+    if (this.again) this.requestScan();
   }
 
   private async scan(): Promise<void> {
