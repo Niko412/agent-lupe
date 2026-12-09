@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Agent Watch demo</title>
+<title>Agent Lupe demo</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -17,6 +17,9 @@ a{color:#3794ff}a:hover{color:#6cb6ff}
 .aw-ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .aw-ico{all:unset;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:4px;cursor:pointer;color:#c5c5c5}
 .aw-ico:hover{background:#3a3d41}
+.aw-pill{all:unset;flex:none;cursor:pointer;font-size:11px;font-weight:400;letter-spacing:0;color:#cccccc;border:1px solid #5a5a5a;border-radius:3px;padding:1px 7px;line-height:16px}
+.aw-pill:hover{background:#3a3d41;border-color:#7a7a7a}
+.aw-pill:focus-visible{outline:1px solid #007fd4;outline-offset:1px}
 .aw-more{all:unset;cursor:pointer;color:#3794ff;font-size:12px;padding:2px 0}
 .aw-more:hover{color:#6cb6ff;text-decoration:underline}
 </style>
@@ -27,35 +30,47 @@ a{color:#3794ff}a:hover{color:#6cb6ff}
     <div style="width:48px;flex:none;background:#333333;display:flex;flex-direction:column;align-items:center;padding-top:8px;gap:4px">
       <div style="width:48px;height:44px;display:flex;align-items:center;justify-content:center;color:#858585"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/></svg></div>
       <div style="width:48px;height:44px;display:flex;align-items:center;justify-content:center;color:#858585"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></div>
-      <div style="width:48px;height:44px;display:flex;align-items:center;justify-content:center;color:#ffffff;border-left:2px solid #ffffff;box-sizing:border-box"><svg role="img" aria-label="Agent Watch" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></div>
+      <div style="width:48px;height:44px;display:flex;align-items:center;justify-content:center;color:#ffffff;border-left:2px solid #ffffff;box-sizing:border-box"><svg role="img" aria-label="Agent Lupe" width="24" height="24" viewBox="0 0 24 24" fill="none"><g stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.7" cy="3.5" r="1.5"/><path d="M10.7 5v2.4"/><path d="M10.2 17.7H6.8A3.3 3.3 0 0 1 3.5 14.4v-3.7A3.3 3.3 0 0 1 6.8 7.4h7.8a3.3 3.3 0 0 1 3.3 3.3v1.6"/><path d="M3.5 9.5H3a1.8 1.8 0 0 0-1.8 1.8v2.5A1.8 1.8 0 0 0 3 15.6h.5M17.9 9.5h.5a1.8 1.8 0 0 1 1.8 1.8v1.2"/><path d="M7.8 11.7v1.6m5.8-1.6v1.6" stroke-width="2"/><circle cx="16.5" cy="17.6" r="4.1"/><path d="m19.5 20.5 2.6 2.6"/></g></svg></div>
     </div>
     <div style="width:360px;flex:none;background:#252526;display:flex;flex-direction:column;min-height:0">
       <div style="height:35px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 20px">
-        <span style="font-size:11px;letter-spacing:.06em;color:#bbbbbb">AGENT WATCH</span>
+        <span style="font-size:11px;letter-spacing:.06em;color:#bbbbbb">AGENT LUPE</span>
         <div style="display:flex;gap:2px">
-          <button class="aw-ico" aria-label="Refresh now"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></button>
-          <button class="aw-ico" aria-label="Settings: hosts to watch"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
+          <button class="aw-ico" aria-label="Add machine…" title="Add machine…"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="14" height="10" rx="1.5"/><path d="M7 18h6M10 14v4"/><path d="M19 15v6M16 18h6"/></svg></button>
+          <button class="aw-ico" aria-label="Add project…" title="Add project…"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h6l2 2h8v4"/><path d="M3 6v12h10"/><path d="M19 15v6M16 18h6"/></svg></button>
+          <button class="aw-ico" aria-label="Refresh now" title="Refresh"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></button>
+          <button class="aw-ico" aria-label="Settings" title="Settings"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
         </div>
       </div>
       <div style="padding:0 20px 10px;font-size:12px;color:#9d9d9d">{{summary}}</div>
       <div style="flex:1;overflow-y:auto;min-height:0">
-        <sc-for list="{{hosts}}" as="h" hint-placeholder-count="3">
-          <div style="display:flex;align-items:center;gap:6px;height:24px;padding:0 12px;font-size:11px;font-weight:600;letter-spacing:.04em;color:#bbbbbb;background:#2d2d2d">
-            <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
-            <span>{{h.name}}</span><span class="aw-ell" style="font-weight:400;color:{{h.noteColor}}">{{h.note}}</span>
+        <sc-for list="{{machines}}" as="m" hint-placeholder-count="4">
+          <div style="display:flex;align-items:center;gap:6px;height:28px;padding:0 6px 0 10px;font-size:11px;font-weight:600;letter-spacing:.04em;color:#bbbbbb;background:#2d2d2d;border-top:1px solid #1e1e1e">
+            <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="transform:{{m.chevron}}"><path d="M6 9l6 6 6-6"/></svg>
+            <span style="flex:none">{{m.name}}</span>
+            <span class="aw-ell" style="flex:1;font-weight:400;letter-spacing:0;color:{{m.noteColor}}">{{m.note}}</span>
+            <button class="aw-pill" onClick="{{m.toggle}}">{{m.toggleLabel}}</button>
           </div>
-          <sc-for list="{{h.sessions}}" as="s" hint-placeholder-count="2">
-            <button class="aw-row" style="background:{{s.rowBg}};border-left-color:{{s.rowEdge}}" onClick="{{s.pick}}">
-              <div style="display:flex;align-items:center;gap:8px;width:100%">
-                <span style="width:9px;height:9px;border-radius:50%;flex:none;background:{{s.dot}}"></span>
-                <span class="aw-ell" style="color:#e7e7e7;font-weight:600">{{s.folder}}</span>
-                <span class="aw-ell" style="color:#9d9d9d;flex:1">{{s.branch}}</span>
-                <span style="color:{{s.dot}};font-size:11px;flex:none">{{s.stateLabel}}</span>
-                <span style="color:#9d9d9d;font-size:11px;flex:none;width:30px;text-align:right">{{s.age}}</span>
-              </div>
-              <div class="aw-ell" style="width:100%;padding-left:17px;box-sizing:border-box;font-family:'Cascadia Code',Consolas,monospace;font-size:12px;color:{{s.actionColor}}">{{s.action}}</div>
-              <div class="aw-ell" style="width:100%;padding-left:17px;box-sizing:border-box;color:#a8a8a8;font-size:12px;font-style:italic">{{s.said}}</div>
-            </button>
+          <sc-for list="{{m.projects}}" as="p" hint-placeholder-count="2">
+            <div style="display:flex;align-items:center;gap:6px;height:24px;padding:0 6px 0 22px;opacity:{{p.opacity}}">
+              <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#c09553" stroke-width="1.8"><path d="M3 6h6l2 2h10v10H3z"/></svg>
+              <span class="aw-ell" style="flex:1;color:#cccccc;font-size:12px" title="{{p.path}}">{{p.path}}</span>
+              <span style="flex:none;color:#9d9d9d;font-size:11px">{{p.count}}</span>
+              <button class="aw-pill" onClick="{{p.toggle}}">{{p.toggleLabel}}</button>
+            </div>
+            <sc-for list="{{p.sessions}}" as="s" hint-placeholder-count="2">
+              <button class="aw-row" style="background:{{s.rowBg}};border-left-color:{{s.rowEdge}}" onClick="{{s.pick}}">
+                <div style="display:flex;align-items:center;gap:8px;width:100%">
+                  <span style="width:9px;height:9px;border-radius:50%;flex:none;background:{{s.dot}}"></span>
+                  <span class="aw-ell" style="color:#e7e7e7;font-weight:600">{{s.title}}</span>
+                  <span class="aw-ell" style="color:#9d9d9d;flex:1">{{s.branch}}</span>
+                  <span style="color:{{s.dot}};font-size:11px;flex:none">{{s.stateLabel}}</span>
+                  <span style="color:#9d9d9d;font-size:11px;flex:none;width:30px;text-align:right">{{s.age}}</span>
+                </div>
+                <div class="aw-ell" style="width:100%;padding-left:17px;box-sizing:border-box;font-family:'Cascadia Code',Consolas,monospace;font-size:12px;color:{{s.actionColor}}">{{s.action}}</div>
+                <div class="aw-ell" style="width:100%;padding-left:17px;box-sizing:border-box;color:#a8a8a8;font-size:12px;font-style:italic">{{s.said}}</div>
+              </button>
+            </sc-for>
           </sc-for>
         </sc-for>
       </div>
@@ -64,7 +79,7 @@ a{color:#3794ff}a:hover{color:#6cb6ff}
       <div style="height:35px;flex:none;display:flex;align-items:stretch;background:#252526">
         <div style="display:flex;align-items:center;gap:8px;padding:0 14px;background:#1e1e1e;border-top:1px solid #007acc;color:#ffffff">
           <span style="width:8px;height:8px;border-radius:50%;background:{{sel.dot}}"></span>
-          <span>{{sel.folder}} · {{sel.host}}</span>
+          <span>{{sel.title}} · {{sel.host}}</span>
         </div>
       </div>
       <div style="padding:18px 28px 12px;display:flex;flex-direction:column;gap:6px;border-bottom:1px solid #333333">
@@ -98,7 +113,7 @@ a{color:#3794ff}a:hover{color:#6cb6ff}
     </div>
   </div>
   <div style="height:22px;flex:none;display:flex;align-items:center;gap:16px;padding:0 10px;background:#007acc;color:#ffffff;font-size:12px">
-    <span>main</span><span style="margin-left:auto">Agent Watch: {{statusBar}}</span>
+    <span>main</span><span style="margin-left:auto">{{statusBar}}</span>
   </div>
 </div>
 </x-dc>
@@ -136,30 +151,30 @@ function fromScript(p, at) { return p[0] === 'say' ? ev('say', 'said', p[1], at,
 function seed(n) {
   var s = function (sec) { return n - sec * 1000; };
   return [
-    { id: 'a1', host: 'this PC', folder: 'OrcaScreen/agent', branch: '3857-agent-service', sid: '9c41e2', pos: 0,
+    { id: 'a1', host: 'this PC', project: 'C:\\git\\OrcaScreen\\agent', title: 'Logon trigger, test first', folder: 'OrcaScreen/agent', branch: '3857-agent-service', sid: '9c41e2', pos: 0,
       events: [ev('user', 'you', 'Implement the logon trigger from the plan, test first.', s(140), 1),
         ev('tool', 'Read', 'agent/src/Service/AgentService.cs', s(120), 1, 'ok', '(188 lines read)'),
         ev('say', 'said', 'The service starts the sweep on a timer only. I\'ll add the logon trigger behind the same debounce the timer uses, then run the service tests.', s(100), 1),
         ev('tool', 'Bash', 'dotnet test agent.sln --filter Service', s(60), 1, 'failed', TEST_FAIL)] },
-    { id: 'a2', host: 'this PC', folder: 'OrcaScreen/extension', branch: '3851-gemini-adapter', sid: '5811f2',
+    { id: 'a2', host: 'this PC', project: 'C:\\git\\OrcaScreen\\extension', title: 'Gemini adapter', folder: 'OrcaScreen/extension', branch: '3851-gemini-adapter', sid: '5811f2',
       events: [ev('tool', 'Bash', 'npm test -- gemini', s(140), 1, 'ok', ' Test Files  4 passed (4)\n      Tests  61 passed (61)'),
         ev('say', 'said', 'Adapter tests pass. Pushing the branch.', s(80), 1),
-        ev('tool', 'Bash', 'git push -u origin 3851-gemini-adapter', s(74))], stuck: true },
-    { id: 'a3', host: 'this PC', folder: 'OrcaScreen', branch: 'main', sid: '2d064c',
+        ev('tool', 'Bash', 'git push -u origin 3851-gemini-adapter', s(74))], waiting: true },
+    { id: 'a3', host: 'this PC', project: 'C:\\git\\OrcaScreen', title: 'Open the service PR', folder: 'OrcaScreen', branch: 'main', sid: '2d064c',
       events: [ev('tool', 'Bash', 'gh pr create --fill', s(900), 1, 'ok', 'https://github.com/OrcaScreen/agent/pull/31'),
         ev('say', 'said', 'PR #31 is open; CI is running on the Windows runner. I\'ll check back when it finishes.', s(860), 1)] },
-    { id: 'c1', host: 'ubuntu-ci-2', folder: 'OrcaScreen/admin', branch: '3860-reviews-filter', sid: '585a6f', pos: 0,
+    { id: 'c1', host: 'ubuntu-ci-2', project: '/home/ci/git/OrcaScreen/admin', title: 'Reviews date filter', folder: 'OrcaScreen/admin', branch: '3860-reviews-filter', sid: '585a6f', pos: 0,
       events: [ev('tool', 'Grep', '"dateFrom" in admin/web/src', s(50), 1, 'ok', 'admin/web/src/pages/Reviews.tsx:88:  const dateFrom = toLocal(range.from)\nadmin/web/src/api/reviews.ts:14:  dateFrom?: string'),
         ev('say', 'said', 'The filter sends local dates and the API expects UTC, so anything after midnight UTC drops out of the list. Converting before the call.', s(20), 1)] },
-    { id: 'b1', host: 'build-win-1', folder: 'OrcaScreen/agent', branch: '3858-msi-dev', sid: '51b4e7', pos: 0,
-      events: [ev('tool', 'Bash', 'wix build installer/Product.wxs -d Dev=1', s(9), 0, 'ok', 'orca-screener-dev-0.1.0-x64.msi (4.2 MB)')] }
+    { id: 'b1', host: 'build-win-1', project: 'C:\\src\\OrcaScreen\\agent', title: 'DEV MSI build', folder: 'OrcaScreen/agent', branch: '3858-msi-dev', sid: '51b4e7', pos: 0, stuck: true,
+      events: [ev('tool', 'Bash', 'wix build installer/Product.wxs -d Dev=1', s(95), 0, 'ok', 'orca-screener-dev-0.1.0-x64.msi (4.2 MB)')] }
   ];
 }
 function ago(ms) { var x = Math.max(0, Math.round(ms / 1000)); if (x < 60) return x + 's'; if (x < 3600) return Math.round(x / 60) + 'm'; return Math.round(x / 3600) + 'h'; }
 var CHIP = { tool: ['#1f3a5f', '#9cdcfe'], say: ['#3a3a3a', '#d4d4d4'], user: ['#4b3b63', '#d7c4f5'] };
 var SAY_MAX = 260, OUT_LINES = 4;
 class Component extends DCLogic {
-  constructor(props) { super(props); var n = Date.now(); this.state = { now: n, sel: 'a1', open: {}, sessions: seed(n) }; }
+  constructor(props) { super(props); var n = Date.now(); this.state = { now: n, sel: 'a1', open: {}, sessions: seed(n), connected: { 'this PC': true, 'ubuntu-ci-2': true, 'build-win-1': true, 'ubuntu-ci-3': true, 'dev-mac': false }, unwatched: { 'this PC|C:\\git\\worktree-hopper': true } }; }
   componentDidMount() {
     var self = this;
     this.t1 = setInterval(function () { self.setState({ now: Date.now() }); }, 1000);
@@ -170,7 +185,7 @@ class Component extends DCLogic {
     var now = Date.now();
     var sessions = this.state.sessions.map(function (s) {
       var sc = SCRIPTS[s.id];
-      if (!sc || Math.random() < 0.35) return s;
+      if (!sc || s.stuck || s.waiting || Math.random() < 0.35) return s;
       var evs = s.events.map(function (e, i) { return (i === s.events.length - 1 && e.kind === 'tool') ? Object.assign({}, e, { done: true }) : e; });
       evs.push(fromScript(sc[s.pos % sc.length], now));
       return Object.assign({}, s, { pos: s.pos + 1, events: evs.slice(-20) });
@@ -186,13 +201,14 @@ class Component extends DCLogic {
     var said = '';
     for (var i = s.events.length - 1; i >= 0; i--) { if (s.events[i].kind === 'say') { said = s.events[i].text.split('\n')[0]; break; } }
     var st;
-    if (s.stuck) st = ['no result', '#f0a030', last.label + '  ' + last.text, '#f0a030', 'No result for ' + ago(age) + ': waiting for approval, or still running'];
+    if (s.waiting) st = ['waiting for you', '#f0a030', 'Waiting for you: ' + last.label + ' ' + last.text, '#f0a030', 'Waiting for you: ' + last.label + ' ' + last.text];
+    else if (s.stuck) st = ['no result', '#c5a332', last.label + '  ' + last.text, '#c5a332', 'No result for ' + ago(age) + ': still running, or waiting (no status file to tell)'];
     else if (running) st = ['running', '#3fb950', last.label + '  ' + last.text, '#9cdcfe', null];
     else if (age < 30000) st = ['busy', '#3fb950', 'thinking…', '#9d9d9d', null];
     else st = ['idle', '#8b949e', 'idle', '#9d9d9d', null];
     var selId = this.state.sel;
     return {
-      id: s.id, host: s.host, folder: s.folder, branch: s.branch, sid: s.sid, age: ago(age), state: st[0],
+      id: s.id, host: s.host, project: s.project, title: s.title, folder: s.folder, branch: s.branch, sid: s.sid, age: ago(age), state: st[0],
       stateLabel: st[0], dot: st[1], action: st[2], actionColor: st[3], said: said,
       actionLong: st[4] || (running ? st[2] + '  (' + ago(age) + ')' : st[2]),
       rowBg: s.id === selId ? '#37373d' : 'transparent', rowEdge: s.id === selId ? '#007fd4' : 'transparent',
@@ -212,7 +228,7 @@ class Component extends DCLogic {
           if (lines.length > OUT_LINES) { canToggle = true; toggleLabel = isOpen ? 'Show less' : 'Show all ' + lines.length + ' lines of output'; }
         }
         var note = '', noteColor = '#9d9d9d';
-        if (isRun) { note = s.stuck ? 'no result yet' : 'running'; noteColor = s.stuck ? '#f0a030' : '#3fb950'; }
+        if (isRun) { note = s.waiting ? 'needs approval' : s.stuck ? 'no result yet' : 'running'; noteColor = s.waiting ? '#f0a030' : s.stuck ? '#c5a332' : '#3fb950'; }
         else if (e.kind === 'tool' && e.done) { note = e.status; noteColor = e.status === 'failed' ? '#f48771' : '#89d185'; }
         return {
           time: new Date(e.at).toLocaleTimeString('en-GB'), label: e.label, text: text,
@@ -226,21 +242,40 @@ class Component extends DCLogic {
     };
   }
   renderVals() {
-    var now = this.state.now, self = this;
-    var views = this.state.sessions.map(function (s) { return self.view(s, now); });
-    var busy = views.filter(function (v) { return v.state === 'running' || v.state === 'busy'; }).length;
-    var stuck = views.filter(function (v) { return v.state === 'no result'; }).length;
-    var mk = function (name, note) {
-      var list = views.filter(function (v) { return v.host === name; });
-      return { name: name.toUpperCase(), note: note + ' · ' + list.length, sessions: list, noteColor: '#9d9d9d' };
-    };
-    var down = { name: 'UBUNTU-CI-3', note: 'unreachable · ssh timed out, retrying in 30 s', sessions: [], noteColor: '#f48771' };
-    var sel = views.filter(function (v) { return v.id === self.state.sel; })[0] || views[0];
+    var now = this.state.now, self = this, st = this.state;
+    var views = st.sessions.map(function (s) { return self.view(s, now); });
+    var MACHINES = [
+      { id: 'this PC', note: 'local', projects: ['C:\\git\\OrcaScreen\\agent', 'C:\\git\\OrcaScreen\\extension', 'C:\\git\\OrcaScreen', 'C:\\git\\worktree-hopper'] },
+      { id: 'ubuntu-ci-2', note: 'ssh ci@ubuntu-ci-2', projects: ['/home/ci/git/OrcaScreen/admin'] },
+      { id: 'build-win-1', note: 'ssh build@build-win-1', projects: ['C:\\src\\OrcaScreen\\agent'] },
+      { id: 'ubuntu-ci-3', note: 'unreachable · ssh timed out, retrying in 30 s', error: true, projects: [] },
+      { id: 'dev-mac', note: 'disconnected · from your SSH config', projects: [] }
+    ];
+    var visible = [];
+    var machines = MACHINES.map(function (m) {
+      var on = !!st.connected[m.id];
+      var projects = !on ? [] : m.projects.map(function (path) {
+        var key = m.id + '|' + path, watched = !st.unwatched[key];
+        var list = watched ? views.filter(function (v) { return v.host === m.id && v.project === path; }) : [];
+        visible = visible.concat(list);
+        return { path: path, sessions: list, count: watched ? String(list.length) : '', opacity: watched ? '1' : '0.55',
+          toggleLabel: watched ? 'Unwatch' : 'Watch',
+          toggle: function () { var u = Object.assign({}, st.unwatched); if (watched) u[key] = true; else delete u[key]; self.setState({ unwatched: u }); } };
+      });
+      return { name: m.id.toUpperCase(), note: on ? m.note : 'disconnected · from your SSH config', noteColor: on && m.error ? '#f48771' : '#9d9d9d',
+        chevron: on ? 'none' : 'rotate(-90deg)', projects: projects, toggleLabel: on ? 'Disconnect' : 'Connect',
+        toggle: function () { var c = Object.assign({}, st.connected); c[m.id] = !on; self.setState({ connected: c }); } };
+    });
+    var count = function (f) { return visible.filter(f).length; };
+    var busy = count(function (v) { return v.state === 'running' || v.state === 'busy'; });
+    var wait = count(function (v) { return v.state === 'waiting for you'; });
+    var stuck = count(function (v) { return v.state === 'no result'; });
+    var sel = visible.filter(function (v) { return v.id === st.sel; })[0] || visible[0] || views[0];
     return {
-      hosts: [mk('this PC', 'local'), mk('ubuntu-ci-2', 'ssh ci@ubuntu-ci-2'), mk('build-win-1', 'ssh build@build-win-1'), down],
+      machines: machines,
       sel: sel,
-      summary: views.length + ' sessions active in the last hour · ' + busy + ' busy · ' + stuck + ' with no result',
-      statusBar: busy + ' busy · ' + stuck + ' with no result'
+      summary: visible.length + ' sessions active in the last hour · ' + busy + ' busy · ' + wait + ' waiting for you · ' + stuck + ' with no result',
+      statusBar: 'Agent Lupe: ' + busy + ' busy · ' + wait + ' waiting · ' + stuck + ' with no result'
     };
   }
 }

@@ -37,7 +37,7 @@ files there before tasks 1, 12 and 14.
   `~/.claude`). Open only `projects/**/*.jsonl` and `sessions/<digits>.json`; never `*.key`.
 - Settings are `"scope": "application"`. The prefix is `agentLupe`: `agentLupe.hosts`, `agentLupe.sshPath`,
   `agentLupe.activeWindowMinutes` (60), `agentLupe.busySeconds` (30), `agentLupe.noResultSeconds` (30),
-  `agentLupe.showLocal` (true). SSH also reads `remote.SSH.configFile` and `remote.SSH.path`.
+  `agentLupe.showLocal` (true), `agentLupe.notify` (`waiting` | `waitingAndNoResult` | `off`, default `waiting`). SSH also reads `remote.SSH.configFile` and `remote.SSH.path`.
 - Bounds: 200 events per session; 64 KB of output per event (`… output cut at 64 KB`); a first read takes a log's
   last 2 MB (2,097,152 bytes); a line over 4 MB (4,194,304 bytes) is skipped; poll every 3 s; reconnect after 5 s,
   15 s, 30 s, then every 30 s.
@@ -450,8 +450,8 @@ copies the result to `docs/mock/approved-mock.dc.html`.
 ### Task 9: The session hub and the extension's wiring
 
 **Files:**
-- Create: `src/extension/hub.ts`; Modify: `src/extension/extension.ts`, `package.json` (commands, menus)
-- Test: `test/unit/hub.test.ts`
+- Create: `src/extension/hub.ts`, `src/core/alerts.ts`; Modify: `src/extension/extension.ts`, `package.json` (commands, menus, the `agentLupe.notify` setting)
+- Test: `test/unit/hub.test.ts`, `test/unit/alerts.test.ts`
 
 **Interfaces:**
 - Consumes: tasks 2–7.
@@ -467,12 +467,23 @@ copies the result to `docs/mock/approved-mock.dc.html`.
   `recentFolders` plus "Enter a path…"), `agentLupe.connect`, `agentLupe.disconnect`, `agentLupe.watch`,
   `agentLupe.unwatch`, `agentLupe.remove`, `agentLupe.openSession`, `agentLupe.openSettings`. Status bar item:
   `statusBarText`, click runs `workbench.view.extension.agentLupe`.
+- Notifications (spec, *Notifications*): `src/core/alerts.ts` exports `class AlertTracker { update(rows: { key: string;
+  state: string; title: string; machine: string; action: string }[], mode: 'waiting' | 'waitingAndNoResult' | 'off'):
+  Alert[] }` with `Alert = { keys: string[]; message: string; detail: string }`: it remembers each key's last state
+  and returns at most one alert per call (one entry: the single-session message; several: "Agent Lupe: N agents are
+  waiting for you"). The hub calls it on each coalesced change; `extension.ts` shows each alert with
+  `showWarningMessage(message, { detail }, 'Open', "Don't notify")`, and sets the status bar item's
+  `backgroundColor` to `statusBarItem.warningBackground` while any watched session is waiting.
 - `extension.ts` reads `_workbench.getRecentlyOpened` (guarded: if the command fails, no recent folders),
   `remote.SSH.configFile`, `remote.SSH.path`, and remembers each machine's detected OS in `globalState`.
 
 - [ ] **Step 1: Write tests** (fake sources pushing lines): `sessions group by machine and project`,
   `disconnect stops the machine's source and empties it`, `unwatch restarts the source with the slug excluded`,
   `coalesces bursts into one change`, `drops sessions outside the window`, `remote ages use the remote clock`.
+  `alerts.test.ts`: `entering waiting alerts once`, `staying waiting does not alert again`, `leaving and re-entering
+  alerts again`, `several entries give one combined alert`, `sessions already waiting at start alert together`,
+  `no result alerts only in waitingAndNoResult`, `off never alerts`, `unwatched or disconnected sessions never
+  alert` (the hub passes only watched, connected rows).
 - [ ] **Step 2: Run** `npm test`. Expected: FAIL.
 - [ ] **Step 3: Implement** `hub.ts` and the wiring.
 - [ ] **Step 4: Run** `npm test && npm run typecheck`. Expected: PASS.

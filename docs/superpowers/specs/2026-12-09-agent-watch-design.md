@@ -176,6 +176,23 @@ Precedence and edge cases (the designer's calls, 2026-12-09):
   `… output cut at 64 KB`); sessions with no event in the active window are dropped from memory; a single log line
   over 4 MB is skipped.
 
+## Notifications (the owner, 2026-12-09)
+
+The owner wants to know when an agent needs them without watching the sidebar.
+
+- When a session on a connected machine, in a watched project, **enters** `waiting for you`, Agent Lupe shows a VS
+  Code notification: "Agent Lupe: <title> on <machine> is waiting for you" with the pending action under it
+  (e.g. "Bash · npm publish"), and the buttons **Open** (opens the session's detail tab) and **Don't notify**
+  (sets `agentLupe.notify` to `off`).
+- Once per entry: a session that stays waiting is not announced again; it is announced again only after it has
+  left `waiting for you` and comes back. Several sessions entering within the same coalesced change (250 ms) give
+  one notification: "Agent Lupe: 3 agents are waiting for you", whose **Open** reveals the sidebar.
+- Sessions already waiting when the extension starts or a machine connects are announced once, together.
+- With `agentLupe.notify` = `waitingAndNoResult`, entering `no result` is announced the same way ("… has had no
+  result for 30s"). Off by default: `no result` is often just a long command.
+- The status bar item turns to the warning colour while any session is waiting for you.
+- Notifications are VS Code's own (`window.showWarningMessage`); nothing outside VS Code is called, no sound.
+
 ## Machines and projects
 
 **SSH is reused as setup, not as a shared connection** (the owner, 2026-12-09). An extension cannot borrow
@@ -209,6 +226,7 @@ makes the extension two-part.
 - `agentLupe.activeWindowMinutes`: default 60.
 - `agentLupe.busySeconds` / `agentLupe.noResultSeconds`: default 30 / 30.
 - `agentLupe.showLocal`: default true.
+- `agentLupe.notify`: when to raise a notification: `waiting` (default), `waitingAndNoResult` or `off`.
 
 ## Extension shape
 
