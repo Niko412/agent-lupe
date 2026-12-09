@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent Watch demo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#1e1e1e}
+a{color:#3794ff}a:hover{color:#6cb6ff}
+.aw-row{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:3px;width:100%;padding:7px 12px 8px 22px;cursor:pointer;border-left:2px solid transparent}
+.aw-row:hover{background:#2a2d2e}
+.aw-row:focus-visible,.aw-more:focus-visible{outline:1px solid #007fd4;outline-offset:1px}
+.aw-ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.aw-ico{all:unset;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:4px;cursor:pointer;color:#c5c5c5}
+.aw-ico:hover{background:#3a3d41}
+.aw-more{all:unset;cursor:pointer;color:#3794ff;font-size:12px;padding:2px 0}
+.aw-more:hover{color:#6cb6ff;text-decoration:underline}
+</style>
+</helmet>
+<div style="width:1280px;height:760px;display:flex;flex-direction:column;font-family:'Segoe UI',system-ui,sans-serif;font-size:13px;color:#cccccc;background:#1e1e1e;overflow:hidden">
+  <div style="height:30px;flex:none;display:flex;align-items:center;justify-content:center;background:#3c3c3c;color:#cccccc;font-size:12px">OrcaScreen — Visual Studio Code</div>
+  <div style="flex:1;display:flex;min-height:0">
+    <div style="width:48px;flex:none;background:#333333;display:flex;flex-direction:column;align-items:center;padding-top:8px;gap:4px">
+      <div style="width:48px;height:44px;display:flex;align-items:center;justify-content:center;color:#858585"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/></svg></div>
+      <div style="width:48px;height:44px;display:flex;align-items:center;justify-content:center;color:#858585"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></div>
+      <div style="width:48px;height:44px;display:flex;align-items:center;justify-content:center;color:#ffffff;border-left:2px solid #ffffff;box-sizing:border-box"><svg role="img" aria-label="Agent Watch" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></div>
+    </div>
+    <div style="width:360px;flex:none;background:#252526;display:flex;flex-direction:column;min-height:0">
+      <div style="height:35px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 20px">
+        <span style="font-size:11px;letter-spacing:.06em;color:#bbbbbb">AGENT WATCH</span>
+        <div style="display:flex;gap:2px">
+          <button class="aw-ico" aria-label="Refresh now"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></button>
+          <button class="aw-ico" aria-label="Settings: hosts to watch"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
+        </div>
+      </div>
+      <div style="padding:0 20px 10px;font-size:12px;color:#9d9d9d">{{summary}}</div>
+      <div style="flex:1;overflow-y:auto;min-height:0">
+        <sc-for list="{{hosts}}" as="h" hint-placeholder-count="3">
+          <div style="display:flex;align-items:center;gap:6px;height:24px;padding:0 12px;font-size:11px;font-weight:600;letter-spacing:.04em;color:#bbbbbb;background:#2d2d2d">
+            <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+            <span>{{h.name}}</span><span class="aw-ell" style="font-weight:400;color:{{h.noteColor}}">{{h.note}}</span>
+          </div>
+          <sc-for list="{{h.sessions}}" as="s" hint-placeholder-count="2">
+            <button class="aw-row" style="background:{{s.rowBg}};border-left-color:{{s.rowEdge}}" onClick="{{s.pick}}">
+              <div style="display:flex;align-items:center;gap:8px;width:100%">
+                <span style="width:9px;height:9px;border-radius:50%;flex:none;background:{{s.dot}}"></span>
+                <span class="aw-ell" style="color:#e7e7e7;font-weight:600">{{s.folder}}</span>
+                <span class="aw-ell" style="color:#9d9d9d;flex:1">{{s.branch}}</span>
+                <span style="color:{{s.dot}};font-size:11px;flex:none">{{s.stateLabel}}</span>
+                <span style="color:#9d9d9d;font-size:11px;flex:none;width:30px;text-align:right">{{s.age}}</span>
+              </div>
+              <div class="aw-ell" style="width:100%;padding-left:17px;box-sizing:border-box;font-family:'Cascadia Code',Consolas,monospace;font-size:12px;color:{{s.actionColor}}">{{s.action}}</div>
+              <div class="aw-ell" style="width:100%;padding-left:17px;box-sizing:border-box;color:#a8a8a8;font-size:12px;font-style:italic">{{s.said}}</div>
+            </button>
+          </sc-for>
+        </sc-for>
+      </div>
+    </div>
+    <div style="flex:1;display:flex;flex-direction:column;min-width:0;background:#1e1e1e">
+      <div style="height:35px;flex:none;display:flex;align-items:stretch;background:#252526">
+        <div style="display:flex;align-items:center;gap:8px;padding:0 14px;background:#1e1e1e;border-top:1px solid #007acc;color:#ffffff">
+          <span style="width:8px;height:8px;border-radius:50%;background:{{sel.dot}}"></span>
+          <span>{{sel.folder}} · {{sel.host}}</span>
+        </div>
+      </div>
+      <div style="padding:18px 28px 12px;display:flex;flex-direction:column;gap:6px;border-bottom:1px solid #333333">
+        <div style="display:flex;align-items:baseline;gap:12px">
+          <span style="font-size:20px;color:#ffffff;font-weight:600">{{sel.folder}}</span>
+          <span style="font-family:'Cascadia Code',Consolas,monospace;color:#9d9d9d">{{sel.branch}}</span>
+          <span style="margin-left:auto;padding:2px 10px;border-radius:10px;font-size:12px;color:#1e1e1e;background:{{sel.dot}}">{{sel.stateLabel}}</span>
+        </div>
+        <div style="color:#9d9d9d;font-size:12px">{{sel.host}} · session {{sel.sid}} · last event {{sel.age}} ago · newest first</div>
+        <div style="font-family:'Cascadia Code',Consolas,monospace;font-size:13px;color:{{sel.actionColor}}">{{sel.actionLong}}</div>
+      </div>
+      <div style="flex:1;overflow-y:auto;min-height:0;padding:6px 28px 16px">
+        <sc-for list="{{sel.events}}" as="e" hint-placeholder-count="6">
+          <div style="display:flex;gap:12px;align-items:flex-start;padding:9px 0;border-bottom:1px solid #2b2b2b">
+            <span style="flex:none;width:62px;color:#9d9d9d;font-family:'Cascadia Code',Consolas,monospace;font-size:12px;padding-top:1px">{{e.time}}</span>
+            <span style="flex:none;width:52px;text-align:center;border-radius:3px;font-size:11px;padding:1px 0;color:{{e.chipFg}};background:{{e.chipBg}}">{{e.label}}</span>
+            <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px">
+              <div style="color:{{e.textColor}};font-family:{{e.font}};font-size:{{e.size}};line-height:1.5;white-space:pre-wrap;word-break:break-word">{{e.text}}</div>
+              <sc-if value="{{e.hasOut}}" hint-placeholder-val="{{ false }}">
+                <div style="background:#181818;border:1px solid #2f2f2f;border-radius:4px;padding:8px 10px;font-family:'Cascadia Code',Consolas,monospace;font-size:12px;line-height:1.45;color:#b5b5b5;white-space:pre-wrap;word-break:break-word">{{e.out}}</div>
+              </sc-if>
+              <sc-if value="{{e.canToggle}}" hint-placeholder-val="{{ false }}">
+                <div><button class="aw-more" onClick="{{e.toggle}}">{{e.toggleLabel}}</button></div>
+              </sc-if>
+            </div>
+            <span style="flex:none;font-size:11px;color:{{e.noteColor}}">{{e.note}}</span>
+          </div>
+        </sc-for>
+      </div>
+      <div style="flex:none;padding:8px 28px;font-size:11.5px;color:#9d9d9d;border-top:1px solid #333333">Read-only. Parses ~/.claude/projects/*.jsonl on this PC, and on each SSH host in your settings every 3 s. No AI calls, nothing written. Demo data, updating live.</div>
+    </div>
+  </div>
+  <div style="height:22px;flex:none;display:flex;align-items:center;gap:16px;padding:0 10px;background:#007acc;color:#ffffff;font-size:12px">
+    <span>main</span><span style="margin-left:auto">Agent Watch: {{statusBar}}</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":760}}'>
+var TEST_FAIL = 'Restore complete (0.8s)\n  Orca.Agent -> bin/Debug/net10.0/Orca.Agent.dll\n  Orca.Agent.Tests -> bin/Debug/net10.0/Orca.Agent.Tests.dll\nTest run for Orca.Agent.Tests.dll (.NETCoreApp,Version=v10.0)\nStarting test execution, please wait...\n  Failed LogonTriggerTests.SweepsOnceAfterLogon [41 ms]\n  Error Message:\n   Assert.Equal() Failure: Values differ\n   Expected: 1\n   Actual:   2\n  Stack Trace:\n     at LogonTriggerTests.SweepsOnceAfterLogon() in LogonTriggerTests.cs:line 58\n  Failed LogonTriggerTests.SweepsOnceAfterUnlock [12 ms]\n  Error Message:\n   Assert.Equal() Failure: Values differ\n   Expected: 1\n   Actual:   2\nFailed!  - Failed: 2, Passed: 36, Skipped: 0, Total: 38, Duration: 1.9 s';
+var TEST_OK = 'Restore complete (0.7s)\n  Orca.Agent -> bin/Debug/net10.0/Orca.Agent.dll\n  Orca.Agent.Tests -> bin/Debug/net10.0/Orca.Agent.Tests.dll\nTest run for Orca.Agent.Tests.dll (.NETCoreApp,Version=v10.0)\nStarting test execution, please wait...\nPassed!  - Failed: 0, Passed: 38, Skipped: 0, Total: 38, Duration: 1.7 s';
+var LONG_SAY = 'The two failures have one cause. LogonWatcher raises SessionLogon and SessionUnlock for the same sign-in when Windows resumes from sleep with fast user switching on, and AgentService starts a sweep for each, so the test sees two sweeps where it expects one.\n\nI\'ll debounce in LogonWatcher rather than in the service: one trigger per user per 10 seconds, kept in memory only. The service stays simple, and the existing timer path is untouched. The tests already cover both events, so no new test is needed; I\'ll add one for the 10-second window so the value can\'t drift.';
+var SCRIPTS = {
+  a1: [
+    ['say', LONG_SAY],
+    ['tool', 'Edit', 'agent/src/Service/LogonWatcher.cs', 'ok', 'The file agent/src/Service/LogonWatcher.cs has been updated (+14 -3).'],
+    ['tool', 'Bash', 'dotnet test agent.sln --filter Service', 'ok', TEST_OK],
+    ['say', 'Service tests pass, 38 of 38. Running the whole suite before committing.'],
+    ['tool', 'Bash', 'dotnet test agent.sln', 'ok', 'Passed!  - Failed: 0, Passed: 412, Skipped: 3, Total: 415, Duration: 24 s'],
+    ['say', 'All 412 tests pass. Committing as "[3857] A sign-in after sleep starts one sweep, not two".']
+  ],
+  b1: [
+    ['say', 'The DEV MSI builds. Checking that its UpgradeCode differs from production.'],
+    ['tool', 'Grep', '"UpgradeCode" in installer/', 'ok', 'installer/Product.wxs:4:  UpgradeCode="$(var.UpgradeCode)"\ninstaller/Dev.wxi:2:  <?define UpgradeCode = "{7C1E…}" ?>\ninstaller/Prod.wxi:2:  <?define UpgradeCode = "{2B90…}" ?>'],
+    ['say', 'They differ. Adding a test so they always will.'],
+    ['tool', 'Edit', 'installer/tests/UpgradeCodeTests.cs', 'ok', 'File created: installer/tests/UpgradeCodeTests.cs (31 lines)'],
+    ['tool', 'Bash', 'dotnet test installer/tests', 'ok', 'Passed!  - Failed: 0, Passed: 5, Skipped: 0, Total: 5, Duration: 0.4 s']
+  ],
+  c1: [
+    ['tool', 'Edit', 'admin/web/src/pages/Reviews.tsx', 'ok', 'The file admin/web/src/pages/Reviews.tsx has been updated (+6 -2).'],
+    ['tool', 'Bash', 'docker compose run --rm web npx playwright test reviews', 'ok', 'Running 12 tests using 4 workers\n  12 passed (9.1s)'],
+    ['say', 'Reviews tests pass. Committing and opening the pull request.'],
+    ['tool', 'Bash', 'git commit -am "[3860] The Reviews date filter sends UTC dates"', 'ok', '[3860-reviews-filter 4be91c2] [3860] The Reviews date filter sends UTC dates\n 2 files changed, 41 insertions(+), 6 deletions(-)'],
+    ['tool', 'Read', 'admin/web/src/pages/Reviews.tsx', 'ok', '(212 lines read)']
+  ]
+};
+var nextId = 1;
+function ev(kind, label, text, at, done, status, out) { return { id: nextId++, kind: kind, label: label, text: text, at: at, done: !!done, status: status || '', out: out || '' }; }
+function fromScript(p, at) { return p[0] === 'say' ? ev('say', 'said', p[1], at, true) : ev('tool', p[1], p[2], at, false, p[3], p[4]); }
+function seed(n) {
+  var s = function (sec) { return n - sec * 1000; };
+  return [
+    { id: 'a1', host: 'this PC', folder: 'OrcaScreen/agent', branch: '3857-agent-service', sid: '9c41e2', pos: 0,
+      events: [ev('user', 'you', 'Implement the logon trigger from the plan, test first.', s(140), 1),
+        ev('tool', 'Read', 'agent/src/Service/AgentService.cs', s(120), 1, 'ok', '(188 lines read)'),
+        ev('say', 'said', 'The service starts the sweep on a timer only. I\'ll add the logon trigger behind the same debounce the timer uses, then run the service tests.', s(100), 1),
+        ev('tool', 'Bash', 'dotnet test agent.sln --filter Service', s(60), 1, 'failed', TEST_FAIL)] },
+    { id: 'a2', host: 'this PC', folder: 'OrcaScreen/extension', branch: '3851-gemini-adapter', sid: '5811f2',
+      events: [ev('tool', 'Bash', 'npm test -- gemini', s(140), 1, 'ok', ' Test Files  4 passed (4)\n      Tests  61 passed (61)'),
+        ev('say', 'said', 'Adapter tests pass. Pushing the branch.', s(80), 1),
+        ev('tool', 'Bash', 'git push -u origin 3851-gemini-adapter', s(74))], stuck: true },
+    { id: 'a3', host: 'this PC', folder: 'OrcaScreen', branch: 'main', sid: '2d064c',
+      events: [ev('tool', 'Bash', 'gh pr create --fill', s(900), 1, 'ok', 'https://github.com/OrcaScreen/agent/pull/31'),
+        ev('say', 'said', 'PR #31 is open; CI is running on the Windows runner. I\'ll check back when it finishes.', s(860), 1)] },
+    { id: 'c1', host: 'ubuntu-ci-2', folder: 'OrcaScreen/admin', branch: '3860-reviews-filter', sid: '585a6f', pos: 0,
+      events: [ev('tool', 'Grep', '"dateFrom" in admin/web/src', s(50), 1, 'ok', 'admin/web/src/pages/Reviews.tsx:88:  const dateFrom = toLocal(range.from)\nadmin/web/src/api/reviews.ts:14:  dateFrom?: string'),
+        ev('say', 'said', 'The filter sends local dates and the API expects UTC, so anything after midnight UTC drops out of the list. Converting before the call.', s(20), 1)] },
+    { id: 'b1', host: 'build-win-1', folder: 'OrcaScreen/agent', branch: '3858-msi-dev', sid: '51b4e7', pos: 0,
+      events: [ev('tool', 'Bash', 'wix build installer/Product.wxs -d Dev=1', s(9), 0, 'ok', 'orca-screener-dev-0.1.0-x64.msi (4.2 MB)')] }
+  ];
+}
+function ago(ms) { var x = Math.max(0, Math.round(ms / 1000)); if (x < 60) return x + 's'; if (x < 3600) return Math.round(x / 60) + 'm'; return Math.round(x / 3600) + 'h'; }
+var CHIP = { tool: ['#1f3a5f', '#9cdcfe'], say: ['#3a3a3a', '#d4d4d4'], user: ['#4b3b63', '#d7c4f5'] };
+var SAY_MAX = 260, OUT_LINES = 4;
+class Component extends DCLogic {
+  constructor(props) { super(props); var n = Date.now(); this.state = { now: n, sel: 'a1', open: {}, sessions: seed(n) }; }
+  componentDidMount() {
+    var self = this;
+    this.t1 = setInterval(function () { self.setState({ now: Date.now() }); }, 1000);
+    this.t2 = setInterval(function () { self.step(); }, 3500);
+  }
+  componentWillUnmount() { clearInterval(this.t1); clearInterval(this.t2); }
+  step() {
+    var now = Date.now();
+    var sessions = this.state.sessions.map(function (s) {
+      var sc = SCRIPTS[s.id];
+      if (!sc || Math.random() < 0.35) return s;
+      var evs = s.events.map(function (e, i) { return (i === s.events.length - 1 && e.kind === 'tool') ? Object.assign({}, e, { done: true }) : e; });
+      evs.push(fromScript(sc[s.pos % sc.length], now));
+      return Object.assign({}, s, { pos: s.pos + 1, events: evs.slice(-20) });
+    });
+    this.setState({ sessions: sessions });
+  }
+  toggle(id) { var o = Object.assign({}, this.state.open); o[id] = !o[id]; this.setState({ open: o }); }
+  view(s, now) {
+    var self = this, open = this.state.open;
+    var last = s.events[s.events.length - 1];
+    var age = now - last.at;
+    var running = last.kind === 'tool' && !last.done;
+    var said = '';
+    for (var i = s.events.length - 1; i >= 0; i--) { if (s.events[i].kind === 'say') { said = s.events[i].text.split('\n')[0]; break; } }
+    var st;
+    if (s.stuck) st = ['no result', '#f0a030', last.label + '  ' + last.text, '#f0a030', 'No result for ' + ago(age) + ': waiting for approval, or still running'];
+    else if (running) st = ['running', '#3fb950', last.label + '  ' + last.text, '#9cdcfe', null];
+    else if (age < 30000) st = ['busy', '#3fb950', 'thinking…', '#9d9d9d', null];
+    else st = ['idle', '#8b949e', 'idle', '#9d9d9d', null];
+    var selId = this.state.sel;
+    return {
+      id: s.id, host: s.host, folder: s.folder, branch: s.branch, sid: s.sid, age: ago(age), state: st[0],
+      stateLabel: st[0], dot: st[1], action: st[2], actionColor: st[3], said: said,
+      actionLong: st[4] || (running ? st[2] + '  (' + ago(age) + ')' : st[2]),
+      rowBg: s.id === selId ? '#37373d' : 'transparent', rowEdge: s.id === selId ? '#007fd4' : 'transparent',
+      pick: function () { self.setState({ sel: s.id }); },
+      events: s.events.slice().reverse().map(function (e, idx) {
+        var c = CHIP[e.kind], isOpen = !!open[e.id];
+        var isRun = idx === 0 && e.kind === 'tool' && !e.done;
+        var text = e.text, out = '', canToggle = false, toggleLabel = '';
+        if (e.kind === 'say' && text.length > SAY_MAX) {
+          canToggle = true;
+          if (!isOpen) text = text.slice(0, SAY_MAX).replace(/\s+\S*$/, '') + ' …';
+          toggleLabel = isOpen ? 'Show less' : 'Show the whole reply';
+        }
+        if (e.kind === 'tool' && e.done && e.out) {
+          var lines = e.out.split('\n');
+          out = isOpen || lines.length <= OUT_LINES ? e.out : lines.slice(-OUT_LINES).join('\n');
+          if (lines.length > OUT_LINES) { canToggle = true; toggleLabel = isOpen ? 'Show less' : 'Show all ' + lines.length + ' lines of output'; }
+        }
+        var note = '', noteColor = '#9d9d9d';
+        if (isRun) { note = s.stuck ? 'no result yet' : 'running'; noteColor = s.stuck ? '#f0a030' : '#3fb950'; }
+        else if (e.kind === 'tool' && e.done) { note = e.status; noteColor = e.status === 'failed' ? '#f48771' : '#89d185'; }
+        return {
+          time: new Date(e.at).toLocaleTimeString('en-GB'), label: e.label, text: text,
+          chipBg: c[0], chipFg: c[1], textColor: e.kind === 'tool' ? '#9cdcfe' : '#e0e0e0',
+          font: e.kind === 'tool' ? "'Cascadia Code',Consolas,monospace" : "'Segoe UI',system-ui,sans-serif",
+          size: e.kind === 'tool' ? '12.5px' : '13.5px',
+          hasOut: out !== '', out: out, canToggle: canToggle, toggleLabel: toggleLabel,
+          toggle: function () { self.toggle(e.id); }, note: note, noteColor: noteColor
+        };
+      })
+    };
+  }
+  renderVals() {
+    var now = this.state.now, self = this;
+    var views = this.state.sessions.map(function (s) { return self.view(s, now); });
+    var busy = views.filter(function (v) { return v.state === 'running' || v.state === 'busy'; }).length;
+    var stuck = views.filter(function (v) { return v.state === 'no result'; }).length;
+    var mk = function (name, note) {
+      var list = views.filter(function (v) { return v.host === name; });
+      return { name: name.toUpperCase(), note: note + ' · ' + list.length, sessions: list, noteColor: '#9d9d9d' };
+    };
+    var down = { name: 'UBUNTU-CI-3', note: 'unreachable · ssh timed out, retrying in 30 s', sessions: [], noteColor: '#f48771' };
+    var sel = views.filter(function (v) { return v.id === self.state.sel; })[0] || views[0];
+    return {
+      hosts: [mk('this PC', 'local'), mk('ubuntu-ci-2', 'ssh ci@ubuntu-ci-2'), mk('build-win-1', 'ssh build@build-win-1'), down],
+      sel: sel,
+      summary: views.length + ' sessions active in the last hour · ' + busy + ' busy · ' + stuck + ' with no result',
+      statusBar: busy + ' busy · ' + stuck + ' with no result'
+    };
+  }
+}
+</script>
+</body>
+</html>
