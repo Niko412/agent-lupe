@@ -93,3 +93,42 @@ test('a session with no pending action has no action in its message', () => {
   const out = t.update([row('a', 'waiting for you', { title: 'Release', action: '' })], 'waiting');
   assert.equal(out[0]!.message, 'Agent Lupe: Release on this PC is waiting for you');
 });
+
+const LINKISH = /\[|\]|\(|\)|command:|https?:/i;
+
+test('link syntax in a title, machine or action never reaches the message', () => {
+  const t = new AlertTracker();
+  const out = t.update(
+    [
+      row('a', 'waiting for you', {
+        title: 'Fix [x](command:workbench.action.terminal.sendSequence)',
+        machine: 'box[1](command:foo)',
+        action: 'Bash · echo "[click](command:foo)" && curl https://example.invalid/x',
+      }),
+    ],
+    'waiting',
+  );
+  assert.equal(out.length, 1);
+  assert.ok(!LINKISH.test(out[0]!.message), out[0]!.message);
+  assert.ok(!LINKISH.test(out[0]!.detail), out[0]!.detail);
+  assert.match(out[0]!.message, /^Agent Lupe: Fix .x..command∶workbench/);
+
+  const many = new AlertTracker().update(
+    [row('a', 'waiting for you', { title: '[a](command:x)' }), row('b', 'waiting for you', { title: '[b](https://x)' })],
+    'waiting',
+  );
+  assert.ok(!LINKISH.test(many[0]!.message + many[0]!.detail), many[0]!.detail);
+});
+
+test('a long title or action is cut to one short line', () => {
+  const t = new AlertTracker();
+  const heredoc = `Bash · cat > big.txt <<'EOF'\n${'line of text\n'.repeat(400)}EOF`;
+  assert.ok(heredoc.length > 5000);
+  const out = t.update([row('a', 'waiting for you', { title: 'T'.repeat(5000), action: heredoc })], 'waiting');
+  const m = out[0]!.message;
+  assert.ok(!m.includes('\n'));
+  assert.ok(m.length <= 210, `message is ${m.length} characters`);
+  assert.match(m, /^Agent Lupe: T{79}… on this PC is waiting for you · Bash · cat > big\.txt <<'EOF' line of text/);
+  assert.ok(m.endsWith('…'));
+  assert.ok(out[0]!.detail.length <= 80);
+});

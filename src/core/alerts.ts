@@ -21,9 +21,28 @@ export interface Alert {
 export type NotifyMode = 'waiting' | 'waitingAndNoResult' | 'off';
 
 const WAITING = 'waiting for you';
+const MAX_CHARS = 80;
+const LOOKALIKE: Record<string, string> = { '[': '［', ']': '］', '(': '（', ')': '）' };
+
+/**
+ * Log text (a session's name or AI title, a tool call's input) made safe for a notification, which renders
+ * `[label](target)` as a link and would run a `command:` target when clicked. Brackets and parentheses become their
+ * full-width look-alikes, so no link can be written; the colon after any URI scheme (`command:`, `https:`,
+ * `vscode:`, …) becomes a ratio sign (∶), so nothing can be auto-linked either. Then one line, at most 80 characters.
+ */
+export function safeText(text: string, max = MAX_CHARS): string {
+  const one = text
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[[\]()]/g, (c) => LOOKALIKE[c] ?? c)
+    .replace(/([A-Za-z][A-Za-z0-9+.-]+):/g, '$1∶');
+  const chars = [...one];
+  return chars.length <= max ? one : `${chars.slice(0, max - 1).join('')}…`;
+}
 const NO_RESULT = 'no result';
 
-function single(r: AlertRow): Alert {
+function single(row: AlertRow): Alert {
+  const r = { ...row, title: safeText(row.title), machine: safeText(row.machine), action: safeText(row.action) };
   const message =
     r.state === WAITING
       ? `Agent Lupe: ${r.title} on ${r.machine} is waiting for you`
@@ -41,7 +60,7 @@ function combined(rs: AlertRow[]): Alert {
       : waiting === 0
         ? `Agent Lupe: ${n} agents have had no result for ${rs[0]?.age ?? '30s'}`
         : `Agent Lupe: ${n} agents are waiting for you or have had no result`;
-  return { keys: rs.map((r) => r.key), message, detail: rs.map((r) => `${r.title} on ${r.machine}`).join(', ') };
+  return { keys: rs.map((r) => r.key), message, detail: rs.map((r) => `${safeText(r.title)} on ${safeText(r.machine)}`).join(', ') };
 }
 
 /**

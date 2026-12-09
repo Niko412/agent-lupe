@@ -424,8 +424,12 @@ export class SessionHub {
     for (const m of view.machines) {
       for (const p of m.projects) {
         for (const r of p.sessions) {
-          const tab = r.action.indexOf('  ');
-          const action = r.action === r.state ? '' : tab < 0 ? r.action : `${r.action.slice(0, tab)} · ${r.action.slice(tab + 2)}`;
+          const action =
+            r.call !== undefined
+              ? [r.call.tool, r.call.text].filter((x) => x !== '').join(' · ')
+              : r.action === r.state
+                ? ''
+                : r.action;
           rows.push({
             key: r.key,
             state: r.state,

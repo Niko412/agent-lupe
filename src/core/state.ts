@@ -15,6 +15,8 @@ export interface StateView {
   state: SessionState;
   action: string;
   actionLong: string;
+  /** The pending tool call the action shows, when it shows one (not for a subagent's `agent:` line). */
+  call?: { tool: string; text: string };
 }
 
 export interface StateOptions {
@@ -45,6 +47,7 @@ export function deriveState(
   const live = status !== undefined && status.alive ? status : undefined;
   const pending = s.pendingTool();
   const call = (e: SessionEvent): string => `${e.tool ?? ''}  ${oneLine(e.text)}`;
+  const parts = (e: SessionEvent): { tool: string; text: string } => ({ tool: e.tool ?? '', text: oneLine(e.text) });
 
   if (live?.status === 'waiting') {
     const e = pending ?? s.pendingSubagentTool();
@@ -53,6 +56,7 @@ export function deriveState(
       : {
           state: 'waiting for you',
           action: call(e),
+          call: parts(e),
           actionLong: `Waiting for you: ${e.tool ?? ''} ${e.text}`,
         };
   }
@@ -74,10 +78,15 @@ export function deriveState(
     }
     const age = now - pending.at;
     if (age >= o.noResultMs) {
-      return { state: 'no result', action: call(pending), actionLong: noResult(age, live !== undefined) };
+      return {
+        state: 'no result',
+        action: call(pending),
+        actionLong: noResult(age, live !== undefined),
+        call: parts(pending),
+      };
     }
     const action = call(pending);
-    return { state: 'running', action, actionLong: action };
+    return { state: 'running', action, actionLong: action, call: parts(pending) };
   }
 
   if (live !== undefined && live.status !== '' && live.status !== 'busy' && live.status !== 'idle') {

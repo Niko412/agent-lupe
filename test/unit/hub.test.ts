@@ -302,3 +302,58 @@ test('after a restart, a status the new source never reports again is dropped af
   assert.deepEqual(keys(), []);
   hub.dispose();
 });
+
+test('a waiting session with a pending call names the tool and the command', async () => {
+  const { hub, live, alerts } = setup();
+  const ev = live('local').events;
+  ev.line(
+    log('-repo', 's1'),
+    line({
+      type: 'assistant',
+      timestamp: new Date(NOW - 5_000).toISOString(),
+      sessionId: 's1',
+      cwd: '/repo',
+      uuid: 't1',
+      message: { role: 'assistant', content: [{ type: 'tool_use', id: 'b1', name: 'Bash', input: { command: 'npm  publish' } }] },
+    }),
+  );
+  ev.status({ pid: 7, sessionId: 's1', cwd: '/repo', name: 'Release', status: 'waiting', alive: true });
+  await wait(60);
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0]!.message, 'Agent Lupe: Release on this PC is waiting for you · Bash · npm publish');
+  hub.dispose();
+});
+
+test('dispose stops every source and cancels a pending change', async () => {
+  const { hub, live, sources, alerts } = setup({ connected: ['local', 'ssh:box'] });
+  let changes = 0;
+  hub.onDidChange(() => changes++);
+  live('ssh:box').events.status({ pid: 7, sessionId: 's1', cwd: '/srv', status: 'waiting', alive: true });
+  live('local').events.line(log('-repo', 's2'), said('s2', '/repo', NOW - 1_000, 'hi'));
+  hub.dispose();
+  assert.equal(sources.length, 2);
+  assert.ok(sources.every((s) => s.stopped));
+  await wait(60);
+  assert.equal(changes, 0);
+  assert.deepEqual(alerts, []);
+});
+
+test('a pending call with no tool name gives just its text', async () => {
+  const { hub, live, alerts } = setup();
+  const ev = live('local').events;
+  ev.line(
+    log('-repo', 's1'),
+    line({
+      type: 'assistant',
+      timestamp: new Date(NOW - 5_000).toISOString(),
+      sessionId: 's1',
+      cwd: '/repo',
+      uuid: 't1',
+      message: { role: 'assistant', content: [{ type: 'tool_use', id: 'b1', name: '', input: { x: 1 } }] },
+    }),
+  );
+  ev.status({ pid: 7, sessionId: 's1', cwd: '/repo', name: 'Release', status: 'waiting', alive: true });
+  await wait(60);
+  assert.equal(alerts[0]?.message, 'Agent Lupe: Release on this PC is waiting for you · {"x":1}');
+  hub.dispose();
+});

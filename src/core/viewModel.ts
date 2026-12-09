@@ -13,6 +13,8 @@ export interface SessionRow {
   state: SessionState;
   age: string;
   action: string;
+  /** The pending tool call behind `action`, if any, as separate parts (for the notification). */
+  call?: { tool: string; text: string };
   said: string;
 }
 
@@ -78,6 +80,7 @@ function build(i: ViewInput, now: number, o: StateOptions): { row: SessionRow; a
     action: v.action,
     said,
   };
+  if (v.call !== undefined) row.call = v.call;
   return { row, actionLong: v.actionLong };
 }
 
