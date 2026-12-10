@@ -35,10 +35,13 @@ Every push and pull request runs, on GitHub's hosted runners:
 
 | Suite | Where | What |
 |---|---|---|
-| Unit | Node 22 on Linux, Windows and macOS | Log lines, states, the view models, incremental reading (split lines, split multi-byte characters, shrinking files), the collector scripts against a temporary folder, ssh through a fake `ssh`, machines and projects, notifications, the manifest against the code and MARKETPLACE.md |
+| Unit | Node 22 on Linux, Windows and macOS | Log lines, states, the view models, incremental reading (split lines, split multi-byte characters, shrinking files), the collector scripts against a temporary folder, ssh through a fake `ssh`, machines and projects, notifications, the manifest against the code and MARKETPLACE.md, the release guard against throwaway git repositories |
 | Integration | VS Code **1.85.0** (the minimum) on Linux and **stable** on Linux, Windows and macOS | A real VS Code on synthetic logs: the view registers and the extension activates only when it opens, the sessions appear, a detail tab opens, an added machine streams through a fake `ssh` and disconnecting stops it, and nothing under the Claude config folder changes |
 
 Tests never reach the network, and every fixture is invented: no real session content.
+
+After both pass, every push that is not a tag builds the `.vsix` and attaches it to the run as the
+`agent-lupe-dev-vsix` artifact, kept for 14 days.
 
 ## Development
 
