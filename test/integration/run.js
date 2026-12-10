@@ -141,6 +141,68 @@ function assertIsolated(env, tmp, realHome) {
   }
 }
 
+/**
+ * Ends every process started with the given user data folder (the launched VS Code and its helpers), so a run that
+ * timed out does not leave VS Code behind.
+ */
+function killVsCode(userData) {
+  try {
+    if (process.platform === 'win32') {
+      const q = userData.replace(/'/g, "''");
+      execFileSync(
+        'powershell',
+        ['-NoProfile', '-Command', `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine.Contains('${q}') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`],
+        { stdio: 'ignore' },
+      );
+    } else {
+      execFileSync('pkill', ['-KILL', '-f', '--', userData], { stdio: 'ignore' });
+    }
+  } catch {
+    // nothing left to end
+  }
+}
+
+/** The last lines of every log VS Code wrote under userData/logs, and its processes, for a run that hung. */
+function diagnose(userData, out) {
+  const lines = [];
+  const logs = path.join(userData, 'logs');
+  if (fs.existsSync(logs)) {
+    for (const f of snapshot(logs).map((e) => e.path)) {
+      if (!f.endsWith('.log')) continue;
+      const text = fs.readFileSync(path.join(logs, f), 'utf8').split('\n').filter((l) => l !== '');
+      lines.push(`--- ${f} (last 40 of ${text.length} lines)`, ...text.slice(-40));
+    }
+  } else lines.push(`--- no logs folder in ${userData}`);
+  if (process.platform !== 'win32') {
+    try {
+      lines.push('--- processes', execFileSync('ps', ['-axww', '-o', 'pid,ppid,stat,etime,command'], { encoding: 'utf8' }));
+    } catch {
+      // ps is optional
+    }
+  }
+  out(lines.join('\n'));
+}
+
+/** Rejects with `what` if promise has not settled within ms; calls onTimeout first. */
+function within(promise, ms, what, onTimeout) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      onTimeout();
+      reject(new Error(what));
+    }, ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+/** What the suite wrote to its progress file: the steps it started, or that it never started. */
+function progressReport(file) {
+  const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim() : '';
+  if (text === '') return 'the suite never started: VS Code did not load suite.js';
+  const lines = text.split('\n');
+  return `the suite's last progress: ${lines[lines.length - 1]}`;
+}
+
 async function main() {
   const { materialiseDemoHome } = await import('../support/demoHome.ts');
   // Short names: VS Code puts its IPC socket in the user data folder, and a socket path has a length limit.
@@ -154,6 +216,7 @@ async function main() {
     const pids = path.join(tmp, 'ssh-pids');
     const sshConfig = path.join(tmp, 'ssh_config');
     const snapshotFile = path.join(tmp, 'config-snapshot.json');
+    const progress = path.join(tmp, 'progress');
     fs.mkdirSync(path.join(userData, 'User'), { recursive: true });
     fs.mkdirSync(extensions);
     fs.writeFileSync(pids, '');
@@ -190,7 +253,14 @@ async function main() {
     for (const k of Object.keys(isolated)) if (k !== 'HOME') fs.mkdirSync(isolated[k], { recursive: true });
     fs.mkdirSync(isolated.HOME, { recursive: true });
 
-    await runTests({
+    const limitMs = Number(process.env.AGENT_LUPE_IT_TIMEOUT_MS) || 10 * 60 * 1000;
+    // TEMPORARY (diagnosing the macOS hang): AGENT_LUPE_IT_EXPERIMENT picks a launch variant.
+    const experiment = process.env.AGENT_LUPE_IT_EXPERIMENT || '';
+    const extraArgs = ['--log=trace'];
+    if (experiment.includes('mock-keychain')) extraArgs.push('--use-mock-keychain');
+    const launchEnv = experiment.includes('real-home') ? {} : isolated;
+    console.log(`experiment: '${experiment}', extra args ${extraArgs.join(' ')}, isolated: ${launchEnv === isolated}`);
+    const run = runTests({
       version: process.env.VSCODE_VERSION || 'stable',
       extensionDevelopmentPath: ROOT,
       extensionTestsPath: path.join(__dirname, 'suite.js'),
@@ -200,7 +270,8 @@ async function main() {
         AGENT_LUPE_IT_PIDS: pids,
         AGENT_LUPE_IT_TMP: tmp,
         AGENT_LUPE_IT_REAL_HOME: os.homedir(),
-        ...isolated,
+        AGENT_LUPE_IT_PROGRESS: progress,
+        ...launchEnv,
       },
       launchArgs: [
         `--user-data-dir=${userData}`,
@@ -209,7 +280,13 @@ async function main() {
         '--disable-workspace-trust',
         '--skip-welcome',
         '--skip-release-notes',
+        ...extraArgs,
       ],
+    });
+    await within(run, limitMs, `VS Code did not finish within ${limitMs / 1000} s`, () => {
+      console.error(`VS Code did not finish within ${limitMs / 1000} s; ${progressReport(progress)}`);
+      diagnose(userData, (t) => console.error(t));
+      killVsCode(userData);
     });
   } catch (e) {
     console.error('Integration tests failed:', e);
@@ -221,7 +298,7 @@ async function main() {
   if (failed) process.exit(1);
 }
 
-module.exports = { snapshot, isolatedEnv, assertIsolated };
+module.exports = { snapshot, isolatedEnv, assertIsolated, within, progressReport };
 
 // suite.js requires this file for snapshot(); only `node run.js` runs the tests.
 if (require.main === module) {

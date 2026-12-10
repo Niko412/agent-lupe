@@ -29,6 +29,7 @@ jobs:
 
   unit:
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -53,6 +54,8 @@ jobs:
   integration:
     needs: unit
     runs-on: ${{ matrix.os }}
+    # run.js stops VS Code after 10 minutes and says which step hung; this is the backstop.
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -61,7 +64,9 @@ jobs:
           - { os: ubuntu-latest, vscode: stable }
           - { os: windows-latest, vscode: stable }
           - { os: macos-latest, vscode: stable }
-    name: integration (${{ matrix.os }}, VS Code ${{ matrix.vscode }})
+          - { os: macos-latest, vscode: stable, experiment: mock-keychain }
+          - { os: macos-latest, vscode: stable, experiment: real-home }
+    name: integration (${{ matrix.os }}, VS Code ${{ matrix.vscode }}) ${{ matrix.experiment }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -83,6 +88,8 @@ jobs:
         if: runner.os != 'Linux'
         env:
           VSCODE_VERSION: ${{ matrix.vscode }}
+          AGENT_LUPE_IT_EXPERIMENT: ${{ matrix.experiment }}
+          AGENT_LUPE_IT_TIMEOUT_MS: 240000
         run: npm run test:integration
 
   package:
