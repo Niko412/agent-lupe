@@ -24,8 +24,19 @@ const allSource = sourceFiles('src').map(read).join('\n');
 const extensionSource = sourceFiles('src/extension').map(read).join('\n');
 
 test('every setting the code reads is declared', () => {
-  const used = [...allSource.matchAll(/\.get(?:<[^>]*>)?\(\s*'([A-Za-z.]+)'/g)].map((m) => 'agentLupe.' + m[1]);
+  const used = [...allSource.matchAll(/\blupe(?:<[^>]*>)?\(\s*'([A-Za-z.]+)'/g)].map((m) => 'agentLupe.' + m[1]);
+  assert.ok(used.length >= 7, 'the settings are read through lupe()');
   for (const s of new Set(used)) assert.ok(declared.includes(s), `${s} is read but not declared`);
+});
+
+test("settings are read from the user's own settings only, never a workspace's or folder's", () => {
+  // getConfiguration(...).get() merges workspace and folder values in, and for a setting no installed extension
+  // declares (remote.SSH.* without Remote-SSH) they apply; inspect(...).globalValue is the user's own value.
+  const calls = [...extensionSource.matchAll(/getConfiguration\([^)]*\)/g)].length;
+  const uses = [...extensionSource.matchAll(/getConfiguration\([^)]*\)\s*\.(\w+)/g)].map((m) => m[1]);
+  assert.equal(uses.length, calls, 'every getConfiguration() is used at once, never kept in a variable');
+  for (const u of uses) assert.ok(u === 'inspect' || u === 'update', `getConfiguration().${u}`);
+  assert.ok(extensionSource.includes('userValue('), 'reads go through userValue');
 });
 
 test('every declared setting is documented in the Marketplace README', () => {

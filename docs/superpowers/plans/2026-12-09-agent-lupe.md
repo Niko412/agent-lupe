@@ -37,7 +37,8 @@ files there before tasks 1, 12 and 14.
   `~/.claude`). Open only `projects/**/*.jsonl` and `sessions/<digits>.json`; never `*.key`.
 - Settings are `"scope": "application"`. The prefix is `agentLupe`: `agentLupe.hosts`, `agentLupe.sshPath`,
   `agentLupe.activeWindowMinutes` (60), `agentLupe.busySeconds` (30), `agentLupe.noResultSeconds` (30),
-  `agentLupe.showLocal` (true), `agentLupe.notify` (`waiting` | `waitingAndNoResult` | `off`, default `waiting`). SSH also reads `remote.SSH.configFile` and `remote.SSH.path`.
+  `agentLupe.showLocal` (true), `agentLupe.notify` (`waiting` | `waitingAndNoResult` | `off`, default `waiting`). SSH also reads `remote.SSH.configFile` and `remote.SSH.path`. Every setting, these two included, is read from the user's own settings only
+  (`inspect(key).globalValue`, else the default), never a workspace's or folder's.
 - Bounds: 200 events per session; 64 KB of output per event (`… output cut at 64 KB`); a first read takes a log's
   last 2 MB (2,097,152 bytes); a line over 4 MB (4,194,304 bytes) is skipped; poll every 3 s; reconnect after 5 s,
   15 s, 30 s, then every 30 s.

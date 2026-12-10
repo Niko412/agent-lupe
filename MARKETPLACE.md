@@ -91,7 +91,8 @@ it are not clickable.
 
 ## Settings
 
-All settings apply to the whole application, so a workspace's `.vscode/settings.json` cannot set them.
+Agent Lupe reads every setting below, and Remote-SSH's `remote.SSH.path` and `remote.SSH.configFile`, from your user
+settings only, so a workspace's `.vscode/settings.json` cannot set them.
 
 | Setting | Default | What it does |
 |---|---|---|

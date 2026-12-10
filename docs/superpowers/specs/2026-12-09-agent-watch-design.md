@@ -225,6 +225,12 @@ makes the extension two-part.
 
 ## Settings (all application scope, so a workspace's `.vscode/settings.json` cannot set them)
 
+Every setting is read from the user's own settings only (`inspect(key).globalValue`, else the default), never a
+workspace's or folder's. The same holds for the other extensions' settings it reads, `remote.SSH.path` and
+`remote.SSH.configFile`: without Remote-SSH installed they are undeclared, and VS Code would apply a repository's
+values, letting it choose the program run as ssh or its config (final review I1, 2026-12-10).
+
+
 - `agentLupe.hosts`: machines added by hand, as `{ "target": "ci@ubuntu-ci-2", "label": "ubuntu-ci-2" }`; `label`
   optional. The Add machine… command writes here. `target` is passed to `ssh` as one argument and must match
   `^[A-Za-z0-9._@:\[\]-]+$` (no leading `-`).
