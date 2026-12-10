@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SessionHub } from '../../src/extension/hub.ts';
+import { SessionHub, startsAtActivation } from '../../src/extension/hub.ts';
 import type { Settings, SourceHandle } from '../../src/extension/hub.ts';
 import { Registry } from '../../src/core/registry.ts';
 import type { Machine, Memento } from '../../src/core/registry.ts';
@@ -29,7 +29,7 @@ interface Fake extends SourceHandle {
   stopped: boolean;
 }
 
-function setup(o: { connected?: string[]; settings?: Partial<Settings> } = {}) {
+function setup(o: { connected?: string[]; settings?: Partial<Settings>; paused?: boolean } = {}) {
   const registry = new Registry(memento({ 'agentLupe.connected': o.connected ?? ['local'] }));
   registry.setDiscovered({ sshConfig: ['box'], recent: [], added: [] });
   const sources: Fake[] = [];
@@ -66,6 +66,7 @@ function setup(o: { connected?: string[]; settings?: Partial<Settings> } = {}) {
     now: () => now,
     onAlert: (a) => alerts.push(a),
     coalesceMs: 20,
+    ...(o.paused === true ? { paused: true } : {}),
   });
   const live = (id: string): Fake => {
     const f = sources.filter((s) => s.machine.id === id && !s.stopped).at(-1);
@@ -87,6 +88,32 @@ const said = (sid: string, cwd: string, at: number, text: string, uuid = `u${at}
   });
 const log = (slug: string, sid: string): string => `/home/u/.claude/projects/${slug}/${sid}.jsonl`;
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+test('agentLupe.startWith: everything starts with VS Code unless it says sidebarOpen', () => {
+  assert.equal(startsAtActivation(undefined), true);
+  assert.equal(startsAtActivation('vscodeStart'), true);
+  assert.equal(startsAtActivation('somethingElse'), true);
+  assert.equal(startsAtActivation('sidebarOpen'), false);
+});
+
+test('a paused hub starts no source until start(), then starts each once', () => {
+  const { hub, registry, sources } = setup({ connected: ['local', 'ssh:box'], paused: true });
+  registry.disconnect('ssh:box');
+  registry.connect('ssh:box');
+  hub.sync();
+  hub.refresh();
+  assert.equal(sources.length, 0, 'nothing is read before start');
+  hub.start();
+  hub.start();
+  assert.deepEqual(
+    sources.map((s) => [s.machine.id, s.started]),
+    [
+      ['local', true],
+      ['ssh:box', true],
+    ],
+  );
+  hub.dispose();
+});
 
 test('sessions group by machine and project', () => {
   const { hub, live } = setup({ connected: ['local', 'ssh:box'] });

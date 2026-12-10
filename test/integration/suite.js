@@ -98,11 +98,12 @@ async function run() {
     assert.ok(c.views.agentLupe.some((v) => v.id === 'agentLupe.sidebar' && v.type === 'webview'));
     const all = await vscode.commands.getCommands(true);
     for (const cmd of ['workbench.view.extension.agentLupe', 'agentLupe.sidebar.focus']) assert.ok(all.includes(cmd), cmd);
-    assert.equal(ext.isActive, false, 'active before its view opened');
   });
 
-  await step('the extension activates when the view opens', async () => {
-    await vscode.commands.executeCommand('workbench.view.extension.agentLupe');
+  // agentLupe.startWith is left at its default, vscodeStart (R38): the extension activates on onStartupFinished
+  // and reads sessions with no view opened. sidebarOpen's deferral is covered by the hub's unit tests.
+  await step('the extension starts with VS Code, before its view is opened', async () => {
+    assert.equal(vscode.workspace.getConfiguration('agentLupe').inspect('startWith')?.globalValue, undefined);
     await until('the extension to activate', () => ext.isActive, 30000);
     hub = ext.exports.hub;
     assert.ok(hub && typeof hub.sidebar === 'function', 'activate returns { hub }');
@@ -114,13 +115,17 @@ async function run() {
     throw new Error('the extension did not activate');
   }
 
-  await step('local sessions from the fixtures appear in the hub', async () => {
+  await step('local sessions from the fixtures appear in the hub, with the view still closed', async () => {
     const v = await until('the demo sessions on this PC', () => {
       const s = shown(hub, 'local');
       return showsAll(s) ? s : undefined;
     });
     assert.equal(v.machine.label, 'this PC');
     assert.equal(v.machine.connected, true);
+  });
+
+  await step('the view opens', async () => {
+    await vscode.commands.executeCommand('workbench.view.extension.agentLupe');
   });
 
   await step('openSession opens a detail tab titled <folder> · this PC', async () => {

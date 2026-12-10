@@ -55,6 +55,16 @@ export interface HubOptions {
   onAlert?: (a: Alert) => void;
   /** Change events are coalesced to at most one per this many ms (default 250). */
   coalesceMs?: number;
+  /** Starts no source, and so reads nothing, until start() (`agentLupe.startWith` = `sidebarOpen`). */
+  paused?: boolean;
+}
+
+/**
+ * `agentLupe.startWith`: whether sources, the status bar and notifications start when the extension activates
+ * (`vscodeStart`, the default, and any unknown value) or only when the sidebar first opens (`sidebarOpen`).
+ */
+export function startsAtActivation(startWith: unknown): boolean {
+  return startWith !== 'sidebarOpen';
 }
 
 const LIMITS: Limits = { maxEvents: 200, maxOutputBytes: 65_536 };
@@ -115,16 +125,18 @@ export class SessionHub {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private readonly unsubscribe: () => void;
   private disposed = false;
+  private paused: boolean;
 
   constructor(o: HubOptions) {
     this.o = o;
+    this.paused = o.paused === true;
     this.unsubscribe = o.registry.onDidChange(() => this.sync());
     this.sync();
   }
 
   /** Starts, stops or restarts sources to match the registry and the settings. */
   sync(): void {
-    if (this.disposed) return;
+    if (this.disposed || this.paused) return;
     const wanted = new Map<string, Machine>();
     const showLocal = this.o.settings().showLocal;
     for (const m of this.o.registry.machines()) {
@@ -140,6 +152,13 @@ export class SessionHub {
       if (!this.machines.has(id)) this.startMachine(m);
     }
     this.changed();
+  }
+
+  /** Ends a pause: starts the sources the registry and settings want. Does nothing if not paused. */
+  start(): void {
+    if (!this.paused) return;
+    this.paused = false;
+    this.sync();
   }
 
   /** Restarts every source: each reads its logs again from their tails, rebuilding what it had read. */

@@ -42,7 +42,8 @@
     "ui"
   ],
   "activationEvents": [
-    "onView:agentLupe.sidebar"
+    "onView:agentLupe.sidebar",
+    "onStartupFinished"
   ],
   "contributes": {
     "viewsContainers": {
@@ -138,6 +139,20 @@
           "default": "waiting",
           "scope": "application",
           "description": "When to raise a notification about a session that needs you."
+        },
+        "agentLupe.startWith": {
+          "type": "string",
+          "enum": [
+            "vscodeStart",
+            "sidebarOpen"
+          ],
+          "enumDescriptions": [
+            "When VS Code starts: the status bar and notifications work before the sidebar is opened.",
+            "When the sidebar is first opened: nothing is read until then."
+          ],
+          "default": "vscodeStart",
+          "scope": "application",
+          "description": "When Agent Lupe starts reading sessions and connecting the machines you left connected. A change takes effect the next time VS Code starts."
         }
       }
     },

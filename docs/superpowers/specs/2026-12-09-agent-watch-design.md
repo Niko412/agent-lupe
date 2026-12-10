@@ -239,13 +239,18 @@ values, letting it choose the program run as ssh or its config (final review I1,
 - `agentLupe.busySeconds` / `agentLupe.noResultSeconds`: default 30 / 30.
 - `agentLupe.showLocal`: default true.
 - `agentLupe.notify`: when to raise a notification: `waiting` (default), `waitingAndNoResult` or `off`.
+- `agentLupe.startWith`: `vscodeStart` (default: everything starts when VS Code does, so the status bar and
+  notifications work before the sidebar is opened) or `sidebarOpen` (nothing is read, connected or shown until the
+  sidebar first opens in that window, or one of its commands runs). A change applies at the next start.
 
 ## Extension shape
 
 - TypeScript, bundled with esbuild, no runtime dependencies if possible (each one is a trust question for users).
 - `extensionKind: ["ui"]`: it runs on the user's own machine even in a Remote-SSH window, so "this PC" means the
   machine in front of the user and SSH uses their keys and agent.
-- Activates when its view is opened (`onView`), not at startup.
+- Starts with VS Code (`onStartupFinished`, and `onView` for the sidebar), so the status bar item and notifications
+  work without the sidebar ever being opened; `agentLupe.startWith` = `sidebarOpen` defers everything to the first
+  opening of the sidebar (the owner, 2026-12-10, R38; final review I3).
 - Webviews: strict Content-Security-Policy (no remote sources, nonce scripts only); log text is inserted as text,
   never as HTML; no links in log text are made clickable in the first release.
 - Core (parsing, state, the remote reader's framing) has no `vscode` import, so it is unit-tested with plain Node.

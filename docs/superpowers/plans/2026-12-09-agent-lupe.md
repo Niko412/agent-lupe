@@ -27,7 +27,7 @@ files there before tasks 1, 12 and 14.
 - Repo `Niko412/agent-lupe` (public, MIT, author "Nikolay Chernuha"), local folder `c:\git\agent-watch`, branch
   `main`.
 - `package.json`: `name` `agent-lupe`, `displayName` `Agent Lupe`, `publisher` `NikolayChernuha`, `engines.vscode`
-  `^1.85.0`, `extensionKind` `["ui"]`, `activationEvents` `["onView:agentLupe.sidebar"]`, `main` `./dist/extension.js`,
+  `^1.85.0`, `extensionKind` `["ui"]`, `activationEvents` `["onView:agentLupe.sidebar", "onStartupFinished"]` (R38), `main` `./dist/extension.js`,
   `icon` `images/icon-256.png`, `categories` `["Other", "Visualization"]`, no `dependencies`.
 - The name, icon and listing never use "Claude" or Anthropic's marks as the product's name; "for Claude Code" is
   allowed as a description. README and MARKETPLACE.md say "Not affiliated with Anthropic."
@@ -37,7 +37,7 @@ files there before tasks 1, 12 and 14.
   `~/.claude`). Open only `projects/**/*.jsonl` and `sessions/<digits>.json`; never `*.key`.
 - Settings are `"scope": "application"`. The prefix is `agentLupe`: `agentLupe.hosts`, `agentLupe.sshPath`,
   `agentLupe.activeWindowMinutes` (60), `agentLupe.busySeconds` (30), `agentLupe.noResultSeconds` (30),
-  `agentLupe.showLocal` (true), `agentLupe.notify` (`waiting` | `waitingAndNoResult` | `off`, default `waiting`). SSH also reads `remote.SSH.configFile` and `remote.SSH.path`. Every setting, these two included, is read from the user's own settings only
+  `agentLupe.showLocal` (true), `agentLupe.notify` (`waiting` | `waitingAndNoResult` | `off`, default `waiting`), `agentLupe.startWith` (`vscodeStart` | `sidebarOpen`, default `vscodeStart`: with `sidebarOpen` nothing is read, connected or shown until the sidebar first opens or a command runs; a change applies at the next start; R38). SSH also reads `remote.SSH.configFile` and `remote.SSH.path`. Every setting, these two included, is read from the user's own settings only
   (`inspect(key).globalValue`, else the default), never a workspace's or folder's.
 - Bounds: 200 events per session; 64 KB of output per event (`… output cut at 64 KB`); a first read takes a log's
   last 2 MB (2,097,152 bytes); a line over 4 MB (4,194,304 bytes) is skipped; poll every 3 s; reconnect after 5 s,

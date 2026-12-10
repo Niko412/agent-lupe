@@ -12,7 +12,7 @@ import type { SourceEvents } from '../node/local.ts';
 import { SshSource } from '../node/ssh.ts';
 import { buildCollector } from '../node/collector.ts';
 import { DetailPanels } from './detail.ts';
-import { SessionHub } from './hub.ts';
+import { SessionHub, startsAtActivation } from './hub.ts';
 import { SIDEBAR_VIEW_ID, SidebarProvider } from './sidebar.ts';
 import type { Settings, SourceHandle } from './hub.ts';
 
@@ -248,20 +248,36 @@ export function activate(context: vscode.ExtensionContext): { hub: SessionHub } 
         }
       });
     },
+    // Nothing is read, connected or shown until startAll() (R38: `agentLupe.startWith`).
+    paused: true,
   });
   hub = h;
 
-  const bar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 0);
-  bar.command = 'workbench.view.extension.agentLupe';
-  const paint = (): void => {
-    const v = h.sidebar();
-    bar.text = v.statusBar;
-    bar.backgroundColor = v.waiting > 0 ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
+  let started = false;
+  /** Starts the sources, the status bar item and with them the notifications; once. */
+  const startAll = (): void => {
+    if (started) return;
+    started = true;
+    const bar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 0);
+    bar.command = 'workbench.view.extension.agentLupe';
+    const paint = (): void => {
+      const v = h.sidebar();
+      bar.text = v.statusBar;
+      bar.backgroundColor = v.waiting > 0 ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
+    };
+    context.subscriptions.push(bar, h.onDidChange(paint));
+    h.start();
+    paint();
+    bar.show();
+    void discover(registry).catch(() => undefined);
   };
-  paint();
-  bar.show();
-
-  void discover(registry).catch(() => undefined);
+  /** A command handler that starts everything first: every command but Settings acts on what is read. */
+  const starting =
+    <A extends unknown[], R>(fn: (...args: A) => R) =>
+    (...args: A): R => {
+      startAll();
+      return fn(...args);
+    };
 
   const machineArg = (arg: unknown): string | undefined => {
     if (typeof arg === 'string') return arg;
@@ -295,10 +311,10 @@ export function activate(context: vscode.ExtensionContext): { hub: SessionHub } 
 
   const details = new DetailPanels(context.extensionUri, h);
   context.subscriptions.push(
-    bar,
-    h.onDidChange(paint),
     { dispose: () => h.dispose() },
     vscode.workspace.onDidChangeConfiguration((e) => {
+      // Before startAll() nothing is read; the hub ignores sync and refresh while paused.
+      if (!started) return;
       if (e.affectsConfiguration('agentLupe.hosts') || e.affectsConfiguration('remote.SSH.configFile')) {
         void discover(registry).catch(() => undefined);
       }
@@ -309,14 +325,13 @@ export function activate(context: vscode.ExtensionContext): { hub: SessionHub } 
         e.affectsConfiguration('remote.SSH.configFile')
       ) {
         h.refresh();
-      }
-      else if (e.affectsConfiguration('agentLupe')) h.sync();
+      } else if (e.affectsConfiguration('agentLupe')) h.sync();
     }),
-    vscode.commands.registerCommand('agentLupe.refresh', async () => {
+    vscode.commands.registerCommand('agentLupe.refresh', starting(async () => {
       await discover(registry).catch(() => undefined);
       h.refresh();
-    }),
-    vscode.commands.registerCommand('agentLupe.addMachine', async () => {
+    })),
+    vscode.commands.registerCommand('agentLupe.addMachine', starting(async () => {
       const input = await vscode.window.showInputBox({
         prompt: 'SSH target, as you would pass it to ssh: an alias, a host or user@host',
         placeHolder: 'ci@ubuntu-ci-2',
@@ -330,8 +345,8 @@ export function activate(context: vscode.ExtensionContext): { hub: SessionHub } 
       await vscode.workspace
         .getConfiguration('agentLupe')
         .update('hosts', [...list, { target }], vscode.ConfigurationTarget.Global);
-    }),
-    vscode.commands.registerCommand('agentLupe.addProject', async (arg?: unknown) => {
+    })),
+    vscode.commands.registerCommand('agentLupe.addProject', starting(async (arg?: unknown) => {
       const id = machineArg(arg);
       const m =
         id !== undefined
@@ -345,24 +360,24 @@ export function activate(context: vscode.ExtensionContext): { hub: SessionHub } 
       if (pick === undefined) return;
       const folder = pick === enter ? (await vscode.window.showInputBox({ prompt: `Folder on ${m.label}` }))?.trim() : pick;
       if (folder !== undefined && folder !== '') registry.addProject(m.id, folder);
-    }),
-    vscode.commands.registerCommand('agentLupe.connect', async (arg?: unknown) => {
+    })),
+    vscode.commands.registerCommand('agentLupe.connect', starting(async (arg?: unknown) => {
       const id = machineArg(arg) ?? (await pickMachine((m) => !m.connected, 'Connect to'))?.id;
       if (id !== undefined) registry.connect(id);
-    }),
-    vscode.commands.registerCommand('agentLupe.disconnect', async (arg?: unknown) => {
+    })),
+    vscode.commands.registerCommand('agentLupe.disconnect', starting(async (arg?: unknown) => {
       const id = machineArg(arg) ?? (await pickMachine((m) => m.connected, 'Disconnect from'))?.id;
       if (id !== undefined) registry.disconnect(id);
-    }),
-    vscode.commands.registerCommand('agentLupe.watch', async (arg?: unknown) => {
+    })),
+    vscode.commands.registerCommand('agentLupe.watch', starting(async (arg?: unknown) => {
       const p = projectArg(arg) ?? (await pickProject(false));
       if (p !== undefined) registry.watch(p.machineId, p.path);
-    }),
-    vscode.commands.registerCommand('agentLupe.unwatch', async (arg?: unknown) => {
+    })),
+    vscode.commands.registerCommand('agentLupe.unwatch', starting(async (arg?: unknown) => {
       const p = projectArg(arg) ?? (await pickProject(true));
       if (p !== undefined) registry.unwatch(p.machineId, p.path);
-    }),
-    vscode.commands.registerCommand('agentLupe.remove', async (arg?: unknown) => {
+    })),
+    vscode.commands.registerCommand('agentLupe.remove', starting(async (arg?: unknown) => {
       const p = projectArg(arg);
       if (p !== undefined) {
         registry.removeProject(p.machineId, p.path);
@@ -377,20 +392,21 @@ export function activate(context: vscode.ExtensionContext): { hub: SessionHub } 
         return t !== m.target && idOfTarget(t) !== m.id;
       });
       await vscode.workspace.getConfiguration('agentLupe').update('hosts', keep, vscode.ConfigurationTarget.Global);
-    }),
-    vscode.window.registerWebviewViewProvider(SIDEBAR_VIEW_ID, new SidebarProvider(context.extensionUri, h)),
+    })),
+    vscode.window.registerWebviewViewProvider(SIDEBAR_VIEW_ID, new SidebarProvider(context.extensionUri, h, startAll)),
     details,
     // Opens a session's detail tab, or focuses it if open; false when the hub knows no such session.
     // The key comes as a string (the sidebar, a notification) or in a session row's menu context, as `{ key }`.
-    vscode.commands.registerCommand('agentLupe.openSession', (arg?: unknown) => {
+    vscode.commands.registerCommand('agentLupe.openSession', starting((arg?: unknown) => {
       const key = typeof arg === 'string' ? arg : (arg as { key?: unknown } | null | undefined)?.key;
       return typeof key === 'string' ? details.open(key) : false;
-    }),
+    })),
     vscode.commands.registerCommand('agentLupe.openSettings', () =>
       vscode.commands.executeCommand('workbench.action.openSettings', '@ext:NikolayChernuha.agent-lupe'),
     ),
   );
 
+  if (startsAtActivation(lupe('startWith'))) startAll();
   return { hub: h };
 }
 
