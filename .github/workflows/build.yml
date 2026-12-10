@@ -29,6 +29,7 @@ jobs:
 
   unit:
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -53,6 +54,8 @@ jobs:
   integration:
     needs: unit
     runs-on: ${{ matrix.os }}
+    # run.js stops VS Code after 10 minutes and says which step hung; this is the backstop.
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:

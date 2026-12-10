@@ -49,7 +49,26 @@ function shown(hub, id) {
 const showsAll = (v) =>
   v !== undefined && Object.entries(PROJECTS).every(([p, ids]) => JSON.stringify(v.projects[p]) === JSON.stringify(ids));
 
+const PROGRESS = process.env.AGENT_LUPE_IT_PROGRESS;
+const STEP_MS = 120000;
+
+/** One line on the console and in run.js's progress file, so a run that hangs says where. */
+function progress(line) {
+  console.log(`[it] ${line}`);
+  if (PROGRESS) fs.appendFileSync(PROGRESS, line + '\n');
+}
+
+/** Rejects with a message naming `name` if promise has not settled within ms. */
+function limit(promise, ms, name) {
+  let timer;
+  const t = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${name} did not finish within ${ms / 1000} s`)), ms);
+  });
+  return Promise.race([promise, t]).finally(() => clearTimeout(timer));
+}
+
 async function run() {
+  progress('suite started');
   assert.ok(CONFIG_DIR && SNAPSHOT && PIDS, 'run.js sets CLAUDE_CONFIG_DIR and the test variables');
   // Before anything else: this VS Code must not be using the real user's home (and with it ~/.vscode-shared).
   const tmp = process.env.AGENT_LUPE_IT_TMP;
@@ -59,11 +78,13 @@ async function run() {
   assert.ok(path.resolve(os.homedir()).startsWith(path.resolve(tmp) + path.sep), 'VS Code home is outside the temp folder');
   const results = [];
   const step = async (name, fn) => {
+    progress(`step: ${name}`);
     try {
-      await fn();
+      await limit(Promise.resolve().then(fn), STEP_MS, `step '${name}'`);
       results.push(`ok - ${name}`);
     } catch (e) {
       results.push(`not ok - ${name}: ${e.message}`);
+      progress(`not ok - ${name}: ${e.message}`);
     }
   };
 
