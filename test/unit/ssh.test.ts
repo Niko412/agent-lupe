@@ -7,7 +7,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { buildCollector } from '../../src/node/collector.ts';
-import { SshSource, classifySshError, sshArgs } from '../../src/node/ssh.ts';
+import { SshSource, classifySshError, shellMissing, sshArgs } from '../../src/node/ssh.ts';
 import type { SourceEvents } from '../../src/node/local.ts';
 import type { StatusRecord } from '../../src/core/status.ts';
 
@@ -343,6 +343,158 @@ test('falls back to powershell when sh is missing', { skip: !windows && 'a Windo
     assert.equal(rec.log.some((e) => e.t === 'state' && e.kind === 'unreachable'), false);
   } finally {
     s.stop();
+  }
+});
+
+const POSIX = 'sh -s';
+const POWERSHELL = 'powershell -NoProfile -Command -';
+
+/** Wraps a spawn so the remote command of every connection is recorded, in order. */
+function recording(spawn: typeof realSpawn, commands: string[]): typeof realSpawn {
+  return ((cmd: string, args: string[], opts: object) => {
+    commands.push(args[args.length - 1] ?? '');
+    return (spawn as unknown as (c: string, a: string[], o: object) => ChildProcess)(cmd, args, opts);
+  }) as unknown as typeof realSpawn;
+}
+
+test('shellMissing matches only a missing sh, not ssh\'s own "No such file" or "not found"', () => {
+  for (const text of [
+    'sh: not found',
+    'bash: sh: command not found',
+    'zsh: command not found: sh',
+    "'sh' is not recognized as an internal or external command,\r\noperable program or batch file.",
+    "sh : The term 'sh' is not recognized as the name of a cmdlet, function, script file, or operable program.",
+    'exec request failed on channel 0',
+  ]) {
+    assert.equal(shellMissing(text), true, text);
+  }
+  for (const text of [
+    'no such identity: /home/u/.ssh/id_x: No such file or directory\nu@h: Permission denied (publickey).',
+    "Can't open user config file /home/u/.ssh/cfg: No such file or directory",
+    '/bin/sh: 1: nc: not found\nkex_exchange_identification: Connection closed by remote host',
+    'bash: line 1: nc: command not found',
+    'ssh: Could not resolve hostname h: Name or service not known',
+    'CreateProcessW failed error:2\r\nposix_spawnp: No such file or directory',
+  ]) {
+    assert.equal(shellMissing(text), false, text);
+  }
+});
+
+test("ssh's own missing-identity error next to Permission denied keeps POSIX", { timeout: 120_000 }, async () => {
+  const rec = recorder();
+  const commands: string[] = [];
+  const s = new SshSource({
+    target: 'dev-box',
+    sshPath: 'ssh',
+    collector,
+    events: rec.events,
+    spawn: recording(fakeSpawn(tmpHome(), 'noidentity'), commands),
+    backoffMs: [50],
+  });
+  s.start();
+  try {
+    await rec.waitFor((e) => e.t === 'state' && e.kind === 'unreachable');
+    await rec.waitFor(() => commands.length >= 3);
+    const u = rec.log.find((e) => e.t === 'state' && e.kind === 'unreachable');
+    assert.ok(u?.t === 'state' && u.reason === 'auth failed', JSON.stringify(u));
+    assert.deepEqual(commands.slice(0, 3), [POSIX, POSIX, POSIX]);
+  } finally {
+    s.stop();
+  }
+});
+
+test('a missing sh falls back to PowerShell once, then back to POSIX when PowerShell fails too', { timeout: 120_000 }, async () => {
+  const rec = recorder();
+  const commands: string[] = [];
+  const s = new SshSource({
+    target: 'dev-box',
+    sshPath: 'ssh',
+    collector,
+    events: rec.events,
+    spawn: recording(fakeSpawn(tmpHome(), 'noshells'), commands),
+    backoffMs: [50],
+  });
+  s.start();
+  try {
+    await rec.waitFor(() => commands.length >= 4);
+    assert.deepEqual(commands.slice(0, 4), [POSIX, POWERSHELL, POSIX, POWERSHELL]);
+    const u = rec.log.find((e) => e.t === 'state' && e.kind === 'unreachable');
+    assert.ok(u?.t === 'state' && u.reason === 'bash: powershell: command not found', JSON.stringify(u));
+  } finally {
+    s.stop();
+  }
+});
+
+/** An SshSource over inert children that records each connection's remote command. */
+function inertRecording(
+  rec: ReturnType<typeof recorder>,
+  extra: object = {},
+): { s: SshSource; kids: Array<ReturnType<typeof inertChild>>; commands: string[]; detected: string[] } {
+  const kids: Array<ReturnType<typeof inertChild>> = [];
+  const commands: string[] = [];
+  const detected: string[] = [];
+  const spawn = ((_cmd: string, args: string[]) => {
+    commands.push(args[args.length - 1] ?? '');
+    const c = inertChild();
+    kids.push(c);
+    return c;
+  }) as unknown as typeof realSpawn;
+  const s = new SshSource({
+    target: 'h',
+    sshPath: 'ssh',
+    collector,
+    events: rec.events,
+    spawn,
+    backoffMs: [1000],
+    onOsDetected: (o) => detected.push(o),
+    ...extra,
+  });
+  return { s, kids, commands, detected };
+}
+
+test('a POSIX machine connects again once the real fault is fixed', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const rec = recorder();
+    const { s, kids, commands, detected } = inertRecording(rec);
+    s.start();
+    const noKey = 'no such identity: /home/u/.ssh/id_x: No such file or directory\nu@h: Permission denied (publickey).\n';
+    kids[0]!.finish(255, noKey);
+    mock.timers.tick(1000);
+    kids[1]!.finish(255, noKey);
+    mock.timers.tick(1000);
+    feed(kids[2]!, 'HELLO 1 posix\nEND\n');
+    assert.deepEqual(commands, [POSIX, POSIX, POSIX]);
+    assert.deepEqual(detected, ['posix']);
+    assert.equal(rec.log[rec.log.length - 1]?.t === 'state' && (rec.log[rec.log.length - 1] as { kind: string }).kind, 'connected');
+    s.stop();
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('after a HELLO, or with an OS hint, a missing sh does not switch to PowerShell', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const rec = recorder();
+    const seen = inertRecording(rec);
+    seen.s.start();
+    feed(seen.kids[0]!, 'HELLO 1 posix\nEND\n');
+    seen.kids[0]!.finish(255, 'ssh: connection reset');
+    mock.timers.tick(1000);
+    seen.kids[1]!.finish(127, 'bash: sh: command not found');
+    mock.timers.tick(1000);
+    assert.deepEqual(seen.commands, [POSIX, POSIX, POSIX]);
+    seen.s.stop();
+
+    const hinted = inertRecording(recorder(), { osHint: 'posix' });
+    hinted.s.start();
+    hinted.kids[0]!.finish(127, 'sh: not found');
+    mock.timers.tick(1000);
+    assert.deepEqual(hinted.commands, [POSIX, POSIX]);
+    hinted.s.stop();
+  } finally {
+    mock.timers.reset();
   }
 });
 

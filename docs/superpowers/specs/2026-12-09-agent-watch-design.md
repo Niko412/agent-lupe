@@ -170,7 +170,9 @@ Precedence and edge cases (the designer's calls, 2026-12-09):
 - **Remote**: one long-lived `ssh` process per host, started with an argument array, never through a shell:
   `ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 <target> <remote command>`. The remote command
   reads a small script from stdin (`sh -s` on Linux and macOS, `powershell -NoProfile -Command -` on Windows; the
-  first connection detects which). Nothing is installed on the remote host. Every 3 s the script finds logs and
+  first connection detects which: it tries `sh` and switches to PowerShell only when the machine says `sh` itself is
+  missing, never on ssh's own errors, never once the machine's OS is known, and back to `sh` if PowerShell fails
+  too). Nothing is installed on the remote host. Every 3 s the script finds logs and
   status files changed in the active window and prints new bytes since the offsets it holds, framed so the extension
   can tell files apart. On exit or error: mark the host unreachable with the reason (auth failed, timed out, host
   key not trusted, …) and retry with backoff (5 s, 15 s, 30 s, then every 30 s).

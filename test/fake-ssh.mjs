@@ -1,5 +1,5 @@
 // Stands in for ssh in tests: checks the fixed arguments, then runs the remote command on this machine with the
-// script on stdin. FAKE_SSH_MODE makes it fail the way ssh does: auth, hostkey, timeout, nosh.
+// script on stdin. FAKE_SSH_MODE makes it fail the way ssh does: auth, hostkey, timeout, nosh, noidentity, noshells.
 import { spawn } from 'node:child_process';
 
 const argv = process.argv.slice(2);
@@ -26,6 +26,10 @@ if (mode === 'auth') die('Permission denied (publickey).', 255);
 if (mode === 'hostkey') die('Host key verification failed.', 255);
 if (mode === 'timeout') die(`ssh: connect to host ${target} port 22: Connection timed out`, 255);
 if (mode === 'nosh' && command === 'sh -s') die('sh: not found', 127);
+// ssh's own "No such file" for a missing IdentityFile, before the server refuses the key: not a missing shell.
+if (mode === 'noidentity') die('no such identity: /home/u/.ssh/id_x: No such file or directory\nu@dev-box: Permission denied (publickey).', 255);
+// A machine with neither shell: sh is missing, and so is powershell.
+if (mode === 'noshells') die(`bash: ${command.split(' ')[0]}: command not found`, 127);
 
 const words = command.split(' ');
 const child = spawn(words[0], words.slice(1), { stdio: ['pipe', 'inherit', 'inherit'], env: process.env });

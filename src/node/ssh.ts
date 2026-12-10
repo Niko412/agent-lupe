@@ -24,7 +24,17 @@ const TARGET = /^[A-Za-z0-9._@:[\]-]+$/;
 const TAIL_BYTES = 2_097_152;
 const MAX_LINE_BYTES = 4_194_304;
 const STDERR_KEEP = 4096;
-const NO_SHELL = /is not recognized|not found|No such file/;
+/**
+ * What a machine prints when `sh` itself is missing: a POSIX shell (`sh: not found`, `bash: sh: command not found`,
+ * `zsh: command not found: sh`), cmd.exe or PowerShell (`'sh' is not recognized`), or sshd unable to run the command.
+ * ssh's own "No such file" (a missing IdentityFile or config) and a ProxyCommand's errors do not match.
+ */
+const NO_SHELL =
+  /'sh' is not recognized|(?:^|\s)sh: (?:command )?not found|command not found: sh\b|exec request failed on channel/m;
+
+export function shellMissing(stderr: string): boolean {
+  return NO_SHELL.test(stderr);
+}
 
 const COMMANDS: Record<RemoteOs, string> = {
   posix: 'sh -s',
@@ -65,7 +75,10 @@ export class SshSource {
   private child: child_process.ChildProcess | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private attempt = 0;
-  private triedBoth = false;
+  /** The current connection is the PowerShell try after `sh` was missing; if it fails too, POSIX comes back. */
+  private fellBack = false;
+  /** A HELLO arrived on some connection: the machine's OS is known, and a missing shell is no reason to switch. */
+  private sawHello = false;
   private os: RemoteOs;
   /** Files seen by an earlier connection: a new connection resends their tails, so the consumer must rebuild them. */
   private readonly seenFiles = new Set<string>();
@@ -83,7 +96,6 @@ export class SshSource {
     if (!this.stopped) return;
     this.stopped = false;
     this.attempt = 0;
-    this.triedBoth = false;
     this.connect();
   }
 
@@ -141,6 +153,8 @@ export class SshSource {
       switch (f.type) {
         case 'HELLO':
           this.os = f.os;
+          this.sawHello = true;
+          this.fellBack = false;
           if (!hello) {
             hello = true;
             ev.state({ kind: 'connected' });
@@ -228,8 +242,12 @@ export class SshSource {
       ended = true;
       if (!live()) return;
       this.child = undefined;
-      if (!hello && os === 'posix' && this.o.osHint !== 'windows' && !this.triedBoth && NO_SHELL.test(stderr)) {
-        this.triedBoth = true;
+      if (this.fellBack) {
+        // PowerShell failed too, before any HELLO: the next retry is POSIX again, and may fall back again.
+        this.fellBack = false;
+        this.os = 'posix';
+      } else if (!hello && os === 'posix' && this.o.osHint === undefined && !this.sawHello && shellMissing(stderr)) {
+        this.fellBack = true;
         this.os = 'windows';
         this.connect();
         return;
