@@ -28,9 +28,7 @@ test('every setting the code reads is declared', () => {
   for (const s of new Set(used)) assert.ok(declared.includes(s), `${s} is read but not declared`);
 });
 
-// Skipped until MARKETPLACE.md exists (task 13); it switches itself on once the file is there.
-const marketplaceMissing = !fs.existsSync(path.join(root, 'MARKETPLACE.md'));
-test('every declared setting is documented in the Marketplace README', { skip: marketplaceMissing }, () => {
+test('every declared setting is documented in the Marketplace README', () => {
   const readme = read('MARKETPLACE.md');
   for (const s of declared) assert.ok(readme.includes('`' + s + '`'), `${s} is missing from MARKETPLACE.md`);
 });
