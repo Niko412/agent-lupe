@@ -115,7 +115,7 @@
           "default": 30,
           "minimum": 1,
           "scope": "application",
-          "description": "A tool call with no result after this many seconds is marked as waiting."
+          "description": "A tool call with no result after this many seconds shows as `no result`."
         },
         "agentLupe.showLocal": {
           "type": "boolean",

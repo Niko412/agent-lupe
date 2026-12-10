@@ -24,7 +24,8 @@ each in turn. Agent Lupe puts them all in one list, and tells you when one needs
 
 ## Features
 
-- **Every machine in one sidebar.** This PC, every host in your SSH config, every host you opened a folder on with
+- **Every machine in one sidebar.** This PC, every named host in your SSH config (patterns such as
+  `Host *` are skipped), every host you opened a folder on with
   Remote-SSH, and machines you add by hand. Remote machines start disconnected: nothing connects until you click
   **Connect**.
 - **Machine → project → session.** Projects are the folders with Claude Code sessions on that machine, plus the ones

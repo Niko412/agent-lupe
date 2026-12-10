@@ -101,6 +101,10 @@ invented.
   mark (`ok`, `failed`, `running`, `no result yet`) and output. A reply over about 260 characters shows the start and
   `Show the whole reply`; output over 4 lines shows its last 4 lines and `Show all N lines of output`.
 - **Status bar**: `Agent Lupe: N busy · N with no result`; clicking it reveals the sidebar.
+- **Detail footer** (corrected from the mock, 2026-12-10, R36): `Read-only. Reads ~/.claude/projects/**/*.jsonl and
+  sessions/*.json on this PC and on the machines you connected, every 3 s. No AI calls, nothing written.` The mock's
+  first wording ("Parses ~/.claude/projects/*.jsonl … on each SSH host in your settings") left out the status files
+  and named every configured host, not the connected ones; the mock file carries the corrected text.
 
 ## Sources and what is read
 

@@ -158,3 +158,18 @@ test('each webview row menu names a declared command and a webview section', () 
     assert.match(i.when ?? '', /webviewSection == '(?:machine|project|session)'/);
   }
 });
+
+test('the detail footer says exactly what is read, and where', () => {
+  const footer = /const FOOTER =\s*'([^']*)'/.exec(read('src/webview/detail.ts'))?.[1] ?? '';
+  assert.equal(
+    footer,
+    'Read-only. Reads ~/.claude/projects/**/*.jsonl and sessions/*.json on this PC and on the machines you connected, every 3 s. No AI calls, nothing written.',
+  );
+  assert.ok(read('docs/mock/approved-mock.dc.html').includes(footer), 'the approved mock carries the same footer');
+});
+
+test('the no-result setting is described with the state the UI shows', () => {
+  const d: string = pkg.contributes.configuration.properties['agentLupe.noResultSeconds'].description;
+  assert.match(d, /`no result`|no result/);
+  assert.ok(!/waiting/.test(d), 'it says waiting, which is another state');
+});

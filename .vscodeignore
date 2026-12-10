@@ -16,3 +16,4 @@ package-lock.json
 .gitignore
 .gitattributes
 images/screenshot.html
+images/screenshot.png

@@ -106,6 +106,41 @@ function removeTemp(dir) {
   }
 }
 
+/**
+ * The environment the launched VS Code gets on top of this one: its own home and app-data folders inside the test's
+ * temp folder. VS Code 1.150 keeps an application-wide shared storage at ~/.vscode-shared, outside
+ * --user-data-dir, holding among other things the recently opened folders; with the real home, the extension would
+ * list this PC's real Remote-SSH machines, and the run could write to the user's own VS Code state. On macOS,
+ * ~/Library follows HOME; on Linux the XDG folders are moved as well.
+ */
+function isolatedEnv(tmp, platform) {
+  const home = path.join(tmp, 'home');
+  const env = { HOME: home };
+  if (platform === 'win32') {
+    env.USERPROFILE = home;
+    env.APPDATA = path.join(home, 'AppData', 'Roaming');
+    env.LOCALAPPDATA = path.join(home, 'AppData', 'Local');
+  } else {
+    env.XDG_CONFIG_HOME = path.join(home, '.config');
+    env.XDG_DATA_HOME = path.join(home, '.local', 'share');
+    env.XDG_CACHE_HOME = path.join(home, '.cache');
+  }
+  return env;
+}
+
+/** Throws unless every home and app-data folder in env lies inside tmp and none is the real home. */
+function assertIsolated(env, tmp, realHome) {
+  const root = path.resolve(tmp) + path.sep;
+  const keys = ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME'];
+  if (env.HOME === undefined) throw new Error('the launched VS Code would use the real home: HOME is not set');
+  for (const k of keys) {
+    const v = env[k];
+    if (v === undefined) continue;
+    if (path.resolve(v) === path.resolve(realHome)) throw new Error(`the launched VS Code would use the real home (${k})`);
+    if (!path.resolve(v).startsWith(root)) throw new Error(`${k} is outside the temp folder`);
+  }
+}
+
 async function main() {
   const { materialiseDemoHome } = await import('../support/demoHome.ts');
   // Short names: VS Code puts its IPC socket in the user data folder, and a socket path has a length limit.
@@ -150,6 +185,11 @@ async function main() {
     // Taken after the demo home is live (placeholder pids and shifted times are already in place).
     fs.writeFileSync(snapshotFile, JSON.stringify(snapshot(home.configDir)));
 
+    const isolated = isolatedEnv(tmp, process.platform);
+    assertIsolated(isolated, tmp, os.homedir());
+    for (const k of Object.keys(isolated)) if (k !== 'HOME') fs.mkdirSync(isolated[k], { recursive: true });
+    fs.mkdirSync(isolated.HOME, { recursive: true });
+
     await runTests({
       version: process.env.VSCODE_VERSION || 'stable',
       extensionDevelopmentPath: ROOT,
@@ -158,6 +198,9 @@ async function main() {
         CLAUDE_CONFIG_DIR: home.configDir,
         AGENT_LUPE_IT_SNAPSHOT: snapshotFile,
         AGENT_LUPE_IT_PIDS: pids,
+        AGENT_LUPE_IT_TMP: tmp,
+        AGENT_LUPE_IT_REAL_HOME: os.homedir(),
+        ...isolated,
       },
       launchArgs: [
         `--user-data-dir=${userData}`,
@@ -178,7 +221,7 @@ async function main() {
   if (failed) process.exit(1);
 }
 
-module.exports = { snapshot };
+module.exports = { snapshot, isolatedEnv, assertIsolated };
 
 // suite.js requires this file for snapshot(); only `node run.js` runs the tests.
 if (require.main === module) {

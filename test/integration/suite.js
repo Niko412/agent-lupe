@@ -1,6 +1,8 @@
 // Runs inside VS Code's extension host (run.js starts it). Exports run(), as @vscode/test-electron expects.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const vscode = require('vscode');
 const { snapshot } = require('./run.js');
 
@@ -49,6 +51,12 @@ const showsAll = (v) =>
 
 async function run() {
   assert.ok(CONFIG_DIR && SNAPSHOT && PIDS, 'run.js sets CLAUDE_CONFIG_DIR and the test variables');
+  // Before anything else: this VS Code must not be using the real user's home (and with it ~/.vscode-shared).
+  const tmp = process.env.AGENT_LUPE_IT_TMP;
+  const realHome = process.env.AGENT_LUPE_IT_REAL_HOME;
+  assert.ok(tmp && realHome, 'run.js sets AGENT_LUPE_IT_TMP and AGENT_LUPE_IT_REAL_HOME');
+  assert.notEqual(path.resolve(os.homedir()), path.resolve(realHome), 'VS Code runs with the real home');
+  assert.ok(path.resolve(os.homedir()).startsWith(path.resolve(tmp) + path.sep), 'VS Code home is outside the temp folder');
   const results = [];
   const step = async (name, fn) => {
     try {

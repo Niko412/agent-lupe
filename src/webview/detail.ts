@@ -48,7 +48,7 @@ interface UiState {
 }
 
 const FOOTER =
-  'Read-only. Parses ~/.claude/projects/*.jsonl on this PC, and on each SSH host in your settings every 3 s. No AI calls, nothing written.';
+  'Read-only. Reads ~/.claude/projects/**/*.jsonl and sessions/*.json on this PC and on the machines you connected, every 3 s. No AI calls, nothing written.';
 
 /** The chip and text style of an event. */
 function kindClass(e: DetailEvent): string {
