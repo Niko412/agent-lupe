@@ -2,7 +2,9 @@
 // The local machine reads a live copy of the demo home (test/support/demoHome.ts: timestamps shifted to now,
 // placeholder processes for the status files' pids); `fake-box`, an added machine, is reached through a wrapper
 // that stands in for ssh and runs test/fake-ssh.mjs. VS Code gets its own user data and extensions folders in a
-// temp folder, and every other extension is disabled. Run with `npm run test:integration` after `npm run build`.
+// temp folder, its own home (isolatedEnv), and every other extension is disabled. Run with `npm run test:integration`
+// after `npm run build`. VS Code is stopped after AGENT_LUPE_IT_TIMEOUT_MS (10 minutes); run.js then prints the
+// suite's last step and VS Code's logs (AGENT_LUPE_IT_TRACE=1 makes them trace level).
 //
 // CommonJS (test/integration/package.json) because the extension host loads suite.js with require; demoHome.ts is
 // imported dynamically, so Node needs --experimental-strip-types, as `npm test` does.
@@ -142,6 +144,28 @@ function assertIsolated(env, tmp, realHome) {
 }
 
 /**
+ * VS Code's command line: its own user data and extensions folders, no other extension, no first-run pages.
+ * macOS: --use-mock-keychain. With its own HOME there is no login keychain, and the first read of a secret
+ * (github-authentication's, at startup) calls Electron's safeStorage.isEncryptionAvailable(), which blocks VS Code's
+ * main process on the Security framework for good; the window and the extension host then wait on it forever. With
+ * Chromium's mock keychain the key lives in memory, so no keychain is touched, the user's own included.
+ * trace (AGENT_LUPE_IT_TRACE=1): VS Code logs at trace level, for a run that hangs; its logs are printed when it does.
+ */
+function vsCodeArgs(platform, userData, extensions, trace) {
+  const args = [
+    `--user-data-dir=${userData}`,
+    `--extensions-dir=${extensions}`,
+    '--disable-extensions',
+    '--disable-workspace-trust',
+    '--skip-welcome',
+    '--skip-release-notes',
+  ];
+  if (platform === 'darwin') args.push('--use-mock-keychain');
+  if (trace) args.push('--log=trace');
+  return args;
+}
+
+/**
  * Ends every process started with the given user data folder (the launched VS Code and its helpers), so a run that
  * timed out does not leave VS Code behind.
  */
@@ -254,12 +278,6 @@ async function main() {
     fs.mkdirSync(isolated.HOME, { recursive: true });
 
     const limitMs = Number(process.env.AGENT_LUPE_IT_TIMEOUT_MS) || 10 * 60 * 1000;
-    // TEMPORARY (diagnosing the macOS hang): AGENT_LUPE_IT_EXPERIMENT picks a launch variant.
-    const experiment = process.env.AGENT_LUPE_IT_EXPERIMENT || '';
-    const extraArgs = ['--log=trace'];
-    if (experiment.includes('mock-keychain')) extraArgs.push('--use-mock-keychain');
-    const launchEnv = experiment.includes('real-home') ? {} : isolated;
-    console.log(`experiment: '${experiment}', extra args ${extraArgs.join(' ')}, isolated: ${launchEnv === isolated}`);
     const run = runTests({
       version: process.env.VSCODE_VERSION || 'stable',
       extensionDevelopmentPath: ROOT,
@@ -271,17 +289,9 @@ async function main() {
         AGENT_LUPE_IT_TMP: tmp,
         AGENT_LUPE_IT_REAL_HOME: os.homedir(),
         AGENT_LUPE_IT_PROGRESS: progress,
-        ...launchEnv,
+        ...isolated,
       },
-      launchArgs: [
-        `--user-data-dir=${userData}`,
-        `--extensions-dir=${extensions}`,
-        '--disable-extensions',
-        '--disable-workspace-trust',
-        '--skip-welcome',
-        '--skip-release-notes',
-        ...extraArgs,
-      ],
+      launchArgs: vsCodeArgs(process.platform, userData, extensions, process.env.AGENT_LUPE_IT_TRACE === '1'),
     });
     await within(run, limitMs, `VS Code did not finish within ${limitMs / 1000} s`, () => {
       console.error(`VS Code did not finish within ${limitMs / 1000} s; ${progressReport(progress)}`);
@@ -298,7 +308,7 @@ async function main() {
   if (failed) process.exit(1);
 }
 
-module.exports = { snapshot, isolatedEnv, assertIsolated, within, progressReport };
+module.exports = { snapshot, isolatedEnv, assertIsolated, vsCodeArgs, within, progressReport };
 
 // suite.js requires this file for snapshot(); only `node run.js` runs the tests.
 if (require.main === module) {

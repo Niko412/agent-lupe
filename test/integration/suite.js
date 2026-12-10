@@ -84,6 +84,7 @@ async function run() {
       results.push(`ok - ${name}`);
     } catch (e) {
       results.push(`not ok - ${name}: ${e.message}`);
+      progress(`not ok - ${name}: ${e.message}`);
     }
   };
 
