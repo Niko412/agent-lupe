@@ -23,6 +23,8 @@ interface RepoOptions {
   lock?: string;
   tags?: string[];
   released?: boolean;
+  /** The body of the newest CHANGELOG section; earlier sections keep "- change". */
+  notes?: string;
 }
 
 function sh(cwd: string, cmd: string, args: string[]): string {
@@ -42,10 +44,10 @@ function makeRepo(options: RepoOptions = {}): Repo {
   sh(dir, 'git', ['init', '-q', '-b', 'main', work]);
   const git = (...a: string[]): string => sh(work, 'git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'tag.gpgSign=false', '-c', 'commit.gpgSign=false', ...a]);
   git('remote', 'add', 'origin', origin);
-  const commit = (v: string, c: string, l: string = v): void => {
+  const commit = (v: string, c: string, l: string = v, notes = '- change'): void => {
     fs.writeFileSync(path.join(work, 'package.json'), JSON.stringify({ name: 'x', version: v }));
     fs.writeFileSync(path.join(work, 'package-lock.json'), JSON.stringify({ name: 'x', version: l, packages: { '': { version: l } } }));
-    fs.writeFileSync(path.join(work, 'CHANGELOG.md'), `# Changelog\n\n## ${c}\n\n- change\n\n## 0.0.1\n`);
+    fs.writeFileSync(path.join(work, 'CHANGELOG.md'), `# Changelog\n\n## ${c}\n\n${notes}\n\n## 0.0.1\n\nUnreleased at first.\n`);
     git('add', '-A');
     git('commit', '-q', '-m', v);
   };
@@ -53,7 +55,7 @@ function makeRepo(options: RepoOptions = {}): Repo {
     commit(t.slice(1), t.slice(1));
     git('tag', t);
   }
-  commit(version, changelog, lockVersion);
+  commit(version, changelog, lockVersion, options.notes);
   git('push', '-q', 'origin', 'main', '--tags');
   fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\nexit ${options.released === true ? 0 : 1}\n`, { mode: 0o755 });
@@ -155,6 +157,16 @@ void test('a CHANGELOG without an entry for the version is refused', { skip: noB
   const r = guard(repo, 'tag', 'v1.2.0');
   assert.notEqual(r.code, 0);
   assert.match(r.out, /CHANGELOG\.md's newest entry is '1\.1\.0'/);
+});
+
+void test('a CHANGELOG whose newest entry still says Unreleased is refused', { skip: noBash }, () => {
+  for (const notes of ['Unreleased. The first version.', '- change\n\n_unreleased_']) {
+    const repo = makeRepo({ version: '1.2.0', notes });
+    tagAndPush(repo, 'v1.2.0');
+    const r = guard(repo, 'tag', 'v1.2.0');
+    assert.notEqual(r.code, 0, notes);
+    assert.match(r.out, /CHANGELOG\.md's 1\.2\.0 entry still says Unreleased/);
+  }
 });
 
 void test('a tag on a commit that is not on main is refused', { skip: noBash }, () => {

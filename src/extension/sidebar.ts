@@ -12,13 +12,17 @@ const TICK_MS = 3000;
 export class SidebarProvider implements vscode.WebviewViewProvider {
   private readonly extensionUri: vscode.Uri;
   private readonly hub: SessionHub;
+  private readonly onResolve: () => void;
 
-  constructor(extensionUri: vscode.Uri, hub: SessionHub) {
+  /** onResolve runs each time the view is resolved, before it is drawn (it starts everything, R38). */
+  constructor(extensionUri: vscode.Uri, hub: SessionHub, onResolve: () => void = () => undefined) {
     this.extensionUri = extensionUri;
     this.hub = hub;
+    this.onResolve = onResolve;
   }
 
   resolveWebviewView(view: vscode.WebviewView): void {
+    this.onResolve();
     const media = vscode.Uri.joinPath(this.extensionUri, 'media');
     const scripts = vscode.Uri.joinPath(this.extensionUri, 'dist', 'webview');
     const webview = view.webview;

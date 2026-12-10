@@ -91,7 +91,8 @@ it are not clickable.
 
 ## Settings
 
-All settings apply to the whole application, so a workspace's `.vscode/settings.json` cannot set them.
+Agent Lupe reads every setting below, and Remote-SSH's `remote.SSH.path` and `remote.SSH.configFile`, from your user
+settings only, so a workspace's `.vscode/settings.json` cannot set them.
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -102,6 +103,7 @@ All settings apply to the whole application, so a workspace's `.vscode/settings.
 | `agentLupe.noResultSeconds` | `30` | A tool call with no result after this many seconds shows as `no result`. |
 | `agentLupe.showLocal` | `true` | Show the sessions on this PC. |
 | `agentLupe.notify` | `waiting` | `waiting`: notify when a session starts waiting for you. `waitingAndNoResult`: also when a tool call has had no result for the no-result time. `off`: never notify. |
+| `agentLupe.startWith` | `vscodeStart` | `vscodeStart`: Agent Lupe starts with VS Code, so the status bar item and notifications work before you open the sidebar. `sidebarOpen`: it starts when you first open its sidebar in a window, and reads nothing until then. A change takes effect the next time VS Code starts. |
 
 ## Limitations
 
