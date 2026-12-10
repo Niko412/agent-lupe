@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Refuses a release tag unless every version field agrees with it and it is a new, higher release on main.
 #   scripts/release-guard.sh tag <tag>          before building: tag form, package.json, package-lock.json,
-#                                               CHANGELOG, main, order
+#                                               CHANGELOG (an entry, not marked Unreleased), main, order
 #   scripts/release-guard.sh vsix <tag> <file>  after building: the version inside the .vsix
 set -euo pipefail
 
@@ -25,6 +25,9 @@ case "$stage" in
 
     changelog="$(grep -m1 -oE '^## [0-9]+\.[0-9]+\.[0-9]+' CHANGELOG.md | cut -c4-)" || true
     [[ "$changelog" == "$version" ]] || fail "CHANGELOG.md's newest entry is '${changelog:-none}', tag says $version"
+    # The newest entry becomes the release notes of the GitHub release and both stores.
+    newest="$(awk '/^## /{n++} n==1' CHANGELOG.md)"
+    if grep -qi unreleased <<<"$newest"; then fail "CHANGELOG.md's $version entry still says Unreleased"; fi
 
     git fetch --quiet --tags --force origin main
     commit="$(git rev-list -n1 "$tag")" || fail "tag $tag not found"

@@ -2,5 +2,15 @@
 
 ## 0.1.0
 
-Unreleased. The first version: a read-only sidebar of Claude Code sessions on this machine and over SSH, a tab per
-session with its replies, tool calls and output, and a notification when a session is waiting for you.
+The first version.
+
+- A read-only sidebar of Claude Code sessions on this PC and on SSH machines: the ones in your SSH config, the ones
+  you opened with Remote-SSH, and the ones you add by hand. Remote machines connect only when you click Connect.
+- Machine → project → session, with Watch and Unwatch per project. Each session shows its state (`waiting for you`,
+  `running`, `no result`, `busy`, `idle`), what it is doing now and the last thing it said.
+- A tab per session with your prompts, its replies and each tool call with its input, result and output, newest
+  first; subagents' events appear in their parent's tab.
+- A notification when a session starts waiting for you, and a status bar item counting the sessions that are busy,
+  waiting for you or with no result.
+- Reads only Claude Code's session logs and status files, never writes to them, and sends nothing anywhere: the
+  only network traffic is the `ssh` connections to the machines you connect.
