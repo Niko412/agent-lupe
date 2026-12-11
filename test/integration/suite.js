@@ -163,6 +163,31 @@ async function run() {
     assert.ok(showsAll(shown(hub, 'local')), 'this PC keeps its sessions');
   });
 
+  // Every window shares globalState: a Connect or Disconnect clicked in another window lands there, and this
+  // window's registry notices it on its 3 s check. The test writes the key as that other window would.
+  await step('a connect made in another window is followed here', async () => {
+    const store = ext.exports.store;
+    const before = store.get('agentLupe.connected', ['local']);
+    assert.ok(!before.includes(FAKE));
+    await store.update('agentLupe.connected', [...before, FAKE]);
+    const v = await until('the demo sessions on fake-box', () => {
+      const s = shown(hub, FAKE);
+      return showsAll(s) ? s : undefined;
+    }, 20000);
+    assert.equal(v.note, 'ssh fake-box');
+  });
+
+  await step('a disconnect made in another window is followed here', async () => {
+    const pids = fs.readFileSync(PIDS, 'utf8').split('\n').filter((l) => l !== '').map(Number);
+    const store = ext.exports.store;
+    await store.update('agentLupe.connected', store.get('agentLupe.connected', ['local']).filter((x) => x !== FAKE));
+    await until('fake-box to show disconnected', () => {
+      const s = shown(hub, FAKE);
+      return s !== undefined && !s.machine.connected ? s : undefined;
+    }, 10000);
+    await until('every fake ssh process to end', () => pids.every((p) => !isAlive(p)), 20000);
+  });
+
   await step('no file under the config dir changed', async () => {
     assert.deepEqual(snapshot(CONFIG_DIR), JSON.parse(fs.readFileSync(SNAPSHOT, 'utf8')));
   });

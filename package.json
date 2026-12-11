@@ -2,7 +2,7 @@
   "name": "agent-lupe",
   "displayName": "Agent Lupe",
   "description": "A read-only magnifier for Claude Code sessions on this machine and over SSH: see what each agent is doing, and what it did, in the sidebar.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "publisher": "NikolayChernuha",
   "author": {

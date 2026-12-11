@@ -50,9 +50,21 @@ export class Registry {
   private readonly listeners = new Set<() => void>();
 
   private readonly store: Memento;
+  /** What the shared keys held when this Registry last announced a change: see checkStore(). */
+  private seen: string;
 
   constructor(store: Memento) {
     this.store = store;
+    this.seen = this.snapshot();
+  }
+
+  /**
+   * The store is VS Code's globalState, which every window shares: Connect, Disconnect, Watch and Add project in
+   * one window change it for all. Announces such a change made elsewhere, so this window's sources follow it.
+   * Called on a timer; a change this Registry made itself was announced already and is not announced again.
+   */
+  checkStore(): void {
+    if (this.snapshot() !== this.seen) this.fire();
   }
 
   setDiscovered(m: Discovered): void {
@@ -191,7 +203,11 @@ export class Registry {
     void this.store.update(key, f(this.store.get<string[]>(key, fallback)));
     this.fire();
   }
+  private snapshot(): string {
+    return JSON.stringify([this.store.get<unknown>(K_CONNECTED, null), this.rec(K_UNWATCHED), this.rec(K_PROJECTS)]);
+  }
   private fire(): void {
+    this.seen = this.snapshot();
     for (const l of [...this.listeners]) l();
   }
 }

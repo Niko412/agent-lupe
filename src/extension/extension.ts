@@ -196,7 +196,8 @@ async function discover(registry: Registry): Promise<void> {
 
 // ---- activation ----
 
-export function activate(context: vscode.ExtensionContext): { hub: SessionHub } {
+/** `store` is the globalState every window shares: the integration tests write it as another window would. */
+export function activate(context: vscode.ExtensionContext): { hub: SessionHub; store: vscode.Memento } {
   const registry = new Registry(context.globalState);
   const osKey = (id: string): string => `agentLupe.os.${id}`;
 
@@ -265,7 +266,9 @@ export function activate(context: vscode.ExtensionContext): { hub: SessionHub } 
       bar.text = v.statusBar;
       bar.backgroundColor = v.waiting > 0 ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
     };
-    context.subscriptions.push(bar, h.onDidChange(paint));
+    // Connect, Disconnect, Watch and Add project in another window change the shared state: follow them here.
+    const follow = setInterval(() => registry.checkStore(), 3000);
+    context.subscriptions.push(bar, h.onDidChange(paint), { dispose: () => clearInterval(follow) });
     h.start();
     paint();
     bar.show();
@@ -407,7 +410,7 @@ export function activate(context: vscode.ExtensionContext): { hub: SessionHub } 
   );
 
   if (startsAtActivation(lupe('startWith'))) startAll();
-  return { hub: h };
+  return { hub: h, store: context.globalState };
 }
 
 export function deactivate(): void {
