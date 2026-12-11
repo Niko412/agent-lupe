@@ -193,3 +193,46 @@ test('onDidChange fires on changes and stops after unsubscribe', () => {
   r.watch('local', '/p');
   assert.equal(n, 2);
 });
+
+test('checkStore picks up what another window changed in the shared store', () => {
+  // Two windows: one store (VS Code's globalState), one Registry each.
+  const s = store();
+  const d = { ...EMPTY, sshConfig: ['ubuntu-ci-2'] };
+  const here = new Registry(s);
+  const there = new Registry(s);
+  here.setDiscovered(d);
+  there.setDiscovered(d);
+  let n = 0;
+  here.onDidChange(() => n++);
+
+  here.checkStore();
+  assert.equal(n, 0, 'nothing changed yet');
+
+  there.connect('ssh:ubuntu-ci-2');
+  here.checkStore();
+  assert.equal(n, 1);
+  assert.equal(here.machines().find((m) => m.id === 'ssh:ubuntu-ci-2')?.connected, true);
+  here.checkStore();
+  assert.equal(n, 1, 'one change is announced once');
+
+  there.unwatch('ssh:ubuntu-ci-2', '/home/ci/x');
+  here.checkStore();
+  assert.equal(n, 2, 'watch marks are shared too');
+  there.addProject('ssh:ubuntu-ci-2', '/home/ci/y');
+  here.checkStore();
+  assert.equal(n, 3, 'hand-added projects are shared too');
+  there.disconnect('ssh:ubuntu-ci-2');
+  here.checkStore();
+  assert.equal(n, 4);
+});
+
+test('checkStore does not announce a change this window made itself again', () => {
+  const r = new Registry(store());
+  r.setDiscovered({ ...EMPTY, sshConfig: ['box'] });
+  let n = 0;
+  r.onDidChange(() => n++);
+  r.connect('ssh:box');
+  assert.equal(n, 1);
+  r.checkStore();
+  assert.equal(n, 1);
+});

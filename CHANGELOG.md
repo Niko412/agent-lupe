@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- With several VS Code windows open, Connect and Disconnect in one window now apply in all of them within about 3 s.
+  Before, the other windows showed the Disconnect button but never connected, so the machine's row said
+  `disconnected` and showed none of its sessions. Watch, Unwatch and Add project now apply across windows too.
+
 ## 0.1.0
 
 The first version.
