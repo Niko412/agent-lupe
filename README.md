@@ -21,6 +21,27 @@ The Marketplace listing, with every feature and setting and exactly what it read
 
 Not affiliated with Anthropic.
 
+## Screenshots
+
+All from invented demo sessions (`test/fixtures/demo-home`).
+
+**A notification when an agent is waiting for your approval.**
+
+![A notification: Release 0.4 on this PC is waiting for you, with Open and Don't notify](images/usage/notification.png)
+
+**This PC and an SSH machine side by side.** The remote machine is read over your own `ssh`; nothing is installed
+on it.
+
+![The sidebar with this PC and build-box connected, and a build-box session waiting for approval](images/usage/two-machines.png)
+
+**A tab per session:** each tool call with its input and output, newest first.
+
+![A session tab: a test run with no result yet, a file written and a file read](images/usage/session-tab.png)
+
+**Subagents' work appears in their parent's tab,** marked `agent`.
+
+![A session tab with a Task call and the subagent's Glob and Read calls marked agent](images/usage/subagent.png)
+
 ## Install
 
 - **VS Code:** search *Agent Lupe* in the Extensions view, or
