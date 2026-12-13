@@ -17,3 +17,4 @@ package-lock.json
 .gitattributes
 images/screenshot.html
 images/screenshot.png
+images/usage/**
